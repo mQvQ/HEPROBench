@@ -1,8 +1,7 @@
 # Evaluation
 
-The bundled demo contains every ground-truth component required to exercise the
-same evaluation interfaces used for benchmark submissions. It is a deterministic
-software smoke test, not a reproduction of the paper's numerical results.
+The bundled demo provides image targets, cell masks, and annotations for
+exercising the benchmark evaluation interfaces.
 
 ## Run the complete evaluation smoke test
 

@@ -1,13 +1,10 @@
 # Clinical Evaluation Pipeline
 
 The clinical pipeline turns HEPROBench virtual-staining submissions into
-patch-level protein features and evaluates their downstream utility. It is a
-privacy-safe refactoring of the internal benchmark survival/classification
-workflow: all paths, cohort identifiers, labels, results, and checkpoints are
-supplied externally through JSON.
+patch-level protein features and evaluates their downstream utility. Configure data paths,
+cohort identifiers, labels, and checkpoint locations through JSON.
 
-No real clinical records are included in this repository. The runnable demo is
-deterministic synthetic data intended only to verify the software path.
+The runnable demo uses deterministic synthetic feature bags and outcomes.
 
 ## Reviewer quick start
 
@@ -26,8 +23,7 @@ cross-validation runs:
 - aligned H&E + virtual-protein MCAT binary classification.
 
 Each run performs patient-level splitting, training, held-out-fold inference,
-and evaluation. Outputs are written below `outputs/clinical_demo/`. They are
-software checks, not scientific benchmark results.
+and evaluation. Outputs are written below `outputs/clinical_demo/`.
 
 ## One CLI, seven stages
 
@@ -93,8 +89,7 @@ run directory should change. The H&E-only baseline does not require virtual
 predictions. The fusion configuration additionally requires CONCH H&E features
 and `align-features` before training.
 
-The example absolute paths in `configs/clinical/` are deliberate placeholders.
-Real TCGA manifests and controlled-cohort identifiers must remain outside Git.
+Replace the example paths in `configs/clinical/` with your data locations.
 
 ## Input contracts
 

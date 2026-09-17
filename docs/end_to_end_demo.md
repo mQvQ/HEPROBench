@@ -14,8 +14,8 @@ JSON config
 
 Two interchangeable data layers are available. The committed synthetic
 fixture is intended for fast regression testing. The recommended reviewer
-path uses a separately hosted, deidentified real CRC-CODEX subset. Both are
-software smoke runs; their metric values are not scientific benchmark results.
+path uses a separately hosted, deidentified real CRC-CODEX subset. Both use
+short training runs to exercise the software workflow.
 
 ## Real CRC-CODEX reviewer data
 

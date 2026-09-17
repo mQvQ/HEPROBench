@@ -12,12 +12,11 @@ It contains the dataset-specific channel selection, thresholds, and model
 inputs that were previously implicit in local scripts. The Python
 implementation is [`heprobench/preprocess.py`](../heprobench/preprocess.py).
 
-## What is and is not included
+## Data and configuration
 
-The code, channel map, configuration, input-manifest template, and output
-schemas are included. Raw H&E/CODEX images and the study split manifest are not
-redistributed. The one-row CSV under `configs/preprocessing/templates/` is a
-schema example with fictional paths and is not study data.
+The repository includes the channel map, preprocessing configuration,
+input-manifest template, and output schemas. Replace the example paths in
+`configs/preprocessing/templates/` with your dataset paths.
 
 The source study is Schürch et al., Mendeley Data DOI
 `10.17632/mpjzbtfgfr.1` (CC BY 4.0). The reviewer demo is distributed as a
@@ -35,14 +34,7 @@ subset without rescaling intensities, regenerates JPEGs without EXIF, assigns
 new split-local FOV/file names, and omits source FOV names, patient mappings,
 clinical outcomes, H5AD files, source metadata tables, and local paths.
 
-The landing page currently responds publicly and advertises CC BY 4.0 in its
-license link. The DataCite record also includes CC BY 4.0; it retains a legacy
-`embargoedAccess` rights entry, so the fixed DOI, observed public availability,
-license, and retrieval date should remain in the release audit.
-
-For exact paper-result reproduction, the authors must additionally release the
-de-identified patient-level split manifest for this public cohort, or at least
-its stable IDs and checksum. If a supplied slide manifest already contains a
+If a supplied slide manifest already contains a
 complete `split` column, `reuse_existing: true` preserves it. Otherwise the
 pipeline generates a seeded 70/10/20 grouped split and keeps every patient in
 exactly one split.
@@ -57,8 +49,7 @@ pip install -r requirements-preprocessing.txt
 ```
 
 VALIS uses native WSI/JVM dependencies. DeepCell/Mesmer uses TensorFlow and may
-need a separate compatible environment on some systems. No credential is
-stored in the repository. If a DeepCell release requires authentication, pass
+need a separate compatible environment on some systems. If a DeepCell release requires authentication, pass
 it through the provider-documented environment variable.
 
 ## Input manifest
@@ -277,10 +268,7 @@ set `data.csv_path` to `splits/{split}.csv`, and set
 `cell_annotations.csv` and restrict binary metrics to markers marked valid in
 `gmm_marker_qc.csv`.
 
-## Scope
+## Other datasets
 
-This page is the detailed CRC-CODEX tutorial. The other eight dataset-specific
-channel references, boundary panels, FOV definitions, access declarations, and
-parameter-audit states are recorded in
-[`preprocessing_datasets.md`](preprocessing_datasets.md). Only adapters marked
-`verified` should currently be described as exact historical reproductions.
+See [the dataset reference](preprocessing_datasets.md) for channel panels,
+FOV definitions, and configurations for the other eight datasets.
