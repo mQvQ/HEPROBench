@@ -40,7 +40,7 @@ python -m heprobench preprocess --config configs/preprocessing/<dataset>.json --
   targets/                        uint8 arrays [H, W, channels] (.npy)
   masks/                          integer cell-ID masks [H, W] (.npy); 0 = background
   channel_names.json              channel names in target order
-  channel_stats.json              normalization quantiles (written by preprocessing)
+  channel_stats.json              training-set mean and SD per channel and of H&E RGB (written by preprocessing)
   cell_annotations.csv            one row per cell
 ```
 

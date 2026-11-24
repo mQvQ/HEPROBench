@@ -555,7 +555,7 @@ def run_normalize(ctx: dict[str, Any]) -> dict[str, Any]:
     names = channels(ctx)
     cfg = ctx["config"].get("normalization", {})
     transform = str(cfg.get("transform", "log1p_quantile")).strip().lower()
-    stats_path = ctx["output_root"] / "channel_stats.json"
+    stats_path = ctx["output_root"] / "normalization.json"
     destination = ctx["output_root"] / "manifests" / "patches_normalized.csv"
     if transform in {"identity", "none", "pre_normalized"}:
         write_json(stats_path, {"schema": "heprobench_channel_normalization_v1", "transform": "identity",
@@ -613,6 +613,41 @@ def _std_reference(ctx: dict[str, Any], row: dict[str, str], target: np.ndarray,
     return ops.log_normalize(raw, [float(ref["quantile"])])[..., 0]
 
 
+def _channel_stats(ctx: dict[str, Any], rows: list[dict[str, str]], names: list[str]) -> dict[str, Any]:
+    """Mean and population SD of each normalized channel and of the H&E RGB values over all pixels of ``rows``.
+
+    Sums of ``x / 255`` and ``(x / 255) ** 2`` are accumulated in float64 per tile and the
+    results scaled back by 255. The channel entries (``mean``, ``std``, ``channel_idx``) and
+    ``RGB`` are the input statistics read by the methods (``data.channel_stats_path``).
+    """
+    from PIL import Image
+
+    sum_target, sq_target = np.zeros(len(names)), np.zeros(len(names))
+    sum_rgb, sq_rgb = np.zeros(3), np.zeros(3)
+    count = 0
+    for row in rows:
+        target = np.load(ctx["output_root"] / row["target_path"]).astype(np.float64) / 255
+        rgb = np.asarray(Image.open(ctx["output_root"] / row["image_path"]).convert("RGB"), dtype=np.float64) / 255
+        sum_target += target.sum(axis=(0, 1))
+        sq_target += (target ** 2).sum(axis=(0, 1))
+        sum_rgb += rgb.sum(axis=(0, 1))
+        sq_rgb += (rgb ** 2).sum(axis=(0, 1))
+        count += target.shape[0] * target.shape[1]
+    if count == 0:
+        return {}
+
+    def _moments(total: np.ndarray, squares: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        mean = total / count
+        return mean * 255, np.sqrt(np.maximum(squares / count - mean ** 2, 0)) * 255
+
+    mean_t, std_t = _moments(sum_target, sq_target)
+    mean_rgb, std_rgb = _moments(sum_rgb, sq_rgb)
+    stats: dict[str, Any] = {name: {"mean": float(mean_t[i]), "std": float(std_t[i]), "channel_idx": i}
+                             for i, name in enumerate(names)}
+    stats["RGB"] = {"mean": mean_rgb.tolist(), "std": std_rgb.tolist()}
+    return stats
+
+
 def run_patch_qc(ctx: dict[str, Any]) -> dict[str, Any]:
     from PIL import Image
 
@@ -658,6 +693,10 @@ def run_patch_qc(ctx: dict[str, Any]) -> dict[str, Any]:
         write_csv(destination, [r for r in output_rows if r["split"] == split and int(r["qc_pass"]) == 1],
                   output_rows[0].keys() if output_rows else [])
         split_outputs.append(destination)
+    stats_path = ctx["output_root"] / "channel_stats.json"
+    train_rows = [r for r in output_rows if r["split"] == "train" and int(r["qc_pass"]) == 1]
+    write_json(stats_path, _channel_stats(ctx, train_rows, names))
+    split_outputs.append(stats_path)
     return stage_report(
         ctx,
         "patch-qc",
@@ -670,6 +709,7 @@ def run_patch_qc(ctx: dict[str, Any]) -> dict[str, Any]:
             "nuclear_channel": names[nuclear_index],
             "std_reference": cfg.get("std_reference") or names[nuclear_index],
             "rule": f"std > {std_min} and robust_nmi > {nmi_min}",
+            "channel_stats_tiles": len(train_rows),
         },
     )
 

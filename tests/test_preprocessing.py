@@ -246,8 +246,15 @@ class PipelineTests(unittest.TestCase):
             norm = np.load(out / edge["target_path"])
             self.assertEqual(norm.dtype, np.uint16)
             self.assertLessEqual(int(norm.max()), 255)
-            stats = json.loads((out / "channel_stats.json").read_text())
+            stats = json.loads((out / "normalization.json").read_text())
             self.assertEqual(stats["quantile_source"], "fitted")
+            train = [r for r in patches if r["split"] == "train" and r["qc_pass"] == "1"]
+            channel_stats = json.loads((out / "channel_stats.json").read_text())
+            stack = np.stack([np.load(out / r["target_path"]) for r in train]).astype(np.float64)
+            self.assertAlmostEqual(channel_stats["DNA"]["mean"], float(stack[..., 1].mean()), places=8)
+            self.assertAlmostEqual(channel_stats["DNA"]["std"], float(stack[..., 1].std()), places=6)
+            self.assertEqual(channel_stats["DNA"]["channel_idx"], 1)
+            self.assertEqual(len(channel_stats["RGB"]["mean"]), 3)
             # cell table: every cell of every FOV; is_eval_cell from the QC-passing tiles
             cells = _read_csv(out / "cell_table.csv")
             self.assertEqual(len(cells), 3 * 6 * 16)
@@ -286,7 +293,7 @@ class PipelineTests(unittest.TestCase):
             (root / "raw" / "q.json").write_text(json.dumps({"quantiles_99.9": {"Marker": 1000, "DNA": 3000, "Other": 400}}))
             run_preprocessing(config_path, stages=["split", "register", "tile", "normalize"],
                               overrides=["normalization.quantiles_file=q.json", "normalization.quantiles_key=quantiles_99.9"])
-            stats = json.loads((root / "out" / "channel_stats.json").read_text())
+            stats = json.loads((root / "out" / "normalization.json").read_text())
             self.assertEqual(stats["channels"]["DNA"]["q"], 3000.0)
             row = _read_csv(root / "out" / "manifests" / "patches_normalized.csv")[0]
             raw, norm = np.load(root / "out" / row["target_raw_path"]), np.load(root / "out" / row["target_path"])

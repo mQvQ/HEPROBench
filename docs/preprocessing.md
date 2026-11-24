@@ -119,7 +119,8 @@ normalized = uint8( 255 * log2(1 + min(max(x, 0), q) / q) )
 ```
 
 The values are computed with NumPy and written into an array of the input
-dtype (`output_dtype: "preserve_input"`).
+dtype (`output_dtype: "preserve_input"`); `normalization.json` records `q` of
+each channel.
 TDigest estimates depend slightly on the order in which samples are added;
 tiles are added in manifest order.
 
@@ -137,7 +138,10 @@ tiles are added in manifest order.
 
 A tile passes when `nuclear_std > 11` and `robust_nmi > 0.03`. All tiles and
 scores are kept in `manifests/patch_qc.csv`; `splits/{split}.csv` list the
-passing tiles.
+passing tiles. `channel_stats.json` holds the mean and population SD of each
+normalized channel and of the H&E RGB values over all pixels of the passing
+training tiles, the input statistics read by the methods
+(`data.channel_stats_path`).
 
 **segment.** `segmentation.method`:
 
@@ -187,7 +191,7 @@ positive rates over all cells and over evaluation cells).
 
 ```text
 <output.root_dir>/
-  channel_names.json  channel_stats.json  cell_table.csv  cell_table_labeled.csv
+  channel_names.json  normalization.json  channel_stats.json  cell_table.csv  cell_table_labeled.csv
   cell_annotations.csv  gmm_params.json  gmm_marker_qc.csv
   manifests/  slides_with_split.csv  registered_slides.csv  patches_raw.csv
               patches_normalized.csv  patch_qc.csv  patches_with_masks.csv
