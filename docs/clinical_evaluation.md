@@ -300,7 +300,7 @@ computed on the same sampled whole-slide patches as the deep model
 ## Molecular consistency (TCGA)
 
 ```bash
-python -m heprobench molecular --config configs/demo/molecular.json
+python -m heprobench molecular --config configs/demo/clinical_analysis/molecular.json
 ```
 
 The real analysis needs the public TCGA PanCanAtlas files (GDC):

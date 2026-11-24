@@ -40,6 +40,6 @@ done
   --config configs/demo/clinical_analysis/interpretable_cox.json
 
 # Molecular consistency with (synthetic) TCGA-format reference tables.
-"$PYTHON_BIN" -m heprobench molecular --config configs/demo/molecular.json
+"$PYTHON_BIN" -m heprobench molecular --config configs/demo/clinical_analysis/molecular.json
 
 echo "Clinical demo complete: outputs/clinical_demo"

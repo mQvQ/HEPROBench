@@ -1,8 +1,9 @@
 # Dataset Format
 
-The committed synthetic dataset is stored under `demo_data/`. The separately
-hosted real CRC-CODEX reviewer bundle downloads to
-`reviewer_data/crc_codex/` and follows the same contract.
+Training-ready datasets share one layout. The committed synthetic fixture is
+`demo_data/`; the CRC-CODEX demo bundle (`data/crc_codex_demo/`) and every
+benchmark dataset follow the same contract. How a new cohort is brought into
+this format is described in [Adding a dataset](add_dataset.md).
 
 ```text
 demo_data/
@@ -58,11 +59,20 @@ Continuous marker columns provide ground truth for cell-level PCC. The
 classification. Demo labels are deterministic median gates within each split
 and are intended only for software verification.
 
-In the real CRC-CODEX reviewer bundle, continuous labels are aggregated from
-the selected normalized CODEX channels over Mesmer cell-ID masks. Binary
-labels use the full-cohort GMM intersection thresholds recorded in
-`gmm_gates.json`. Unlike the synthetic fixture, the real bundle has two
-anonymous FOVs per split so per-slide aggregation is exercised directly.
+In the CRC-CODEX demo bundle, continuous values are the cell means of the
+normalized CODEX channels over the Mesmer whole-cell masks, and the binary
+labels are the positivity labels of the benchmark (two-component Gaussian
+mixture per marker, posterior of the high component > 0.5;
+`gating_valid_markers.json` lists the markers that pass the label quality
+control). The cell table also has the centroid (`x`, `y`), the TMA (`tma`) and
+the published cell type and cellular neighborhood of each matched cell
+(`cell_type`, `neighborhood`), which the [biological evaluation](biological_evaluation.md)
+uses. `reference_cells.csv.gz` holds the measured lineage-marker intensities
+and published labels of all CRC-CODEX cells for the cell-type classifier.
+
+`channel_stats.json` holds the training-set mean and SD of each normalized
+channel and of the H&E RGB values, used by methods for input normalization and
+loss weights.
 
 `channel_names.json` is a JSON list such as:
 

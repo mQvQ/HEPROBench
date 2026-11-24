@@ -1,0 +1,12 @@
+{
+  "raw_dir": "../../../outputs/clinical_demo/data/analysis/raw",
+  "features": {
+    "SYNA": "../../../outputs/clinical_demo/data/analysis/SYNA_method_a_slide_features.csv",
+    "SYNB": "../../../outputs/clinical_demo/data/analysis/SYNB_method_a_slide_features.csv"
+  },
+  "analyses": ["prespecified", "all_genes"],
+  "bootstrap": 200,
+  "seed": 20261021,
+  "min_median_log2": 1.0,
+  "output_dir": "../../../outputs/clinical_demo/molecular"
+}

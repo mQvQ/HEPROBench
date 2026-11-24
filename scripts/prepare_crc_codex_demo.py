@@ -107,6 +107,8 @@ def main() -> None:
     p.add_argument("--channels-json", type=Path, required=True, help="Channel names of the target arrays, in order")
     p.add_argument("--matched-labels", type=Path, required=True)
     p.add_argument("--quantiles-json", type=Path, default=None, help="99.9th-percentile normalization quantiles")
+    p.add_argument("--channel-stats", type=Path, default=None,
+                   help="Training-set mean/SD of each normalized channel and of the H&E RGB values (method input statistics)")
     p.add_argument("--gating-valid", type=Path, default=None, help="JSON list of gating-valid markers")
     p.add_argument("--mask-dir", default="slide-seg-deepcell-mask-mesmer")
     p.add_argument("--target-markers", default="CD3,CD4,CD8,CD20,CD38,CD68,CD15,CD45,Cytokeratin,aSMA,CD31",
@@ -189,7 +191,12 @@ def main() -> None:
     (out / "channel_names.json").write_text(json.dumps(channels, indent=1))
     if args.quantiles_json:
         q = json.loads(args.quantiles_json.read_text())
-        (out / "channel_stats.json").write_text(json.dumps({"source": "benchmark training split", "quantiles": q}, indent=1))
+        (out / "normalization_quantiles.json").write_text(json.dumps({m: q[m] for m in channels}, indent=1))
+    if args.channel_stats:
+        stats = json.loads(args.channel_stats.read_text())
+        subset = {m: {**stats[m], "channel_idx": i} for i, m in enumerate(channels)}
+        subset["RGB"] = stats["RGB"]
+        (out / "channel_stats.json").write_text(json.dumps(subset, indent=1))
     if args.gating_valid:
         valid = [m for m in json.loads(args.gating_valid.read_text()) if m in channels]
         (out / "gating_valid_markers.json").write_text(json.dumps(valid, indent=1))
