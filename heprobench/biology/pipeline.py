@@ -204,7 +204,8 @@ def run_celltypes(config: dict[str, Any], inputs: Inputs, out: Path) -> dict[str
         cn_majority = int(np.bincount(labels_all, minlength=len(cn_names)).argmax())
         _write_json(out / "neighborhood_centroids.json", {"columns": names, "names": cn_names, "centroids": centroids})
 
-    test_regions = sorted(r for r, e in regions.items() if e["split"] == "test")
+    predicted_regions = set.intersection(*[set(t["region"]) for t in inputs.predictions.values()]) if inputs.predictions else set()
+    test_regions = sorted(r for r, e in regions.items() if e["split"] == "test" and r in predicted_regions)
     eligible = [r for r in test_regions if (regions[r]["cls"] >= 0).sum() >= min_region]
     if not eligible:
         raise ValueError(f"No test region has at least {min_region} annotated cells")
