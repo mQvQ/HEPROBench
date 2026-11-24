@@ -38,8 +38,9 @@ packages, and the end-to-end test that runs only with `HEPROBENCH_RUN_E2E=1`).
 ## Choosing the device
 
 Pass `--device cuda:<index>`. On a shared machine, pick a GPU that
-`nvidia-smi` shows as idle. The quick-start demo needs about 8 GB of GPU
-memory (Pix2Pix 7.3 GB, Miphei-ViT 5.4 GB peak on an RTX 3090).
+`nvidia-smi` shows as idle. The quick-start demo needs about 6 GB of GPU
+memory and takes about 12 minutes on an RTX 3090; CUT and ROSIE need a 24 GB
+GPU (all values in `docs/end_to_end_demo.md`).
 
 Without a GPU, run the checks that work on CPU: `python -m pytest -q`,
 `bash run_all_method_demos.sh --device cpu` (all ten methods on a synthetic
@@ -71,8 +72,8 @@ Success:
 - `outputs/crc_codex_demo/biology/biology_manifest.json` and
   `outputs/crc_codex_demo/preprocessing/preprocessing_manifest.json` exist.
 
-Wall times on one RTX 3090 are listed in `docs/end_to_end_demo.md`, together
-with what the demo shortens. Demo scores are far below those of fully trained
+Wall times per method (4 to 14 minutes on one RTX 3090) are listed in
+`docs/end_to_end_demo.md`, together with what the demo shortens. Demo scores are far below those of fully trained
 models; that is expected.
 
 ## Clinical demo (simulated patients, CPU)
@@ -103,6 +104,8 @@ Success: exit status 0 and the last line `Clinical demo complete: outputs/clinic
 - In a copy without `.git`, the Miphei-ViT, GigaTIME-Reg and DPT-FM training
   logs contain `fatal: not a git repository` and the usage text of `git diff`.
   This is harmless (the training code records the Git state).
+- Disk: `outputs/crc_codex_demo/` grows to about 7 GB when all ten methods are
+  run (HEX checkpoint 2.6 GB, ROSIE 1.2 GB); the demo bundle takes 340 MB.
 - `data/` and `outputs/` are ignored by Git. Never commit data, weights or
   predictions.
 

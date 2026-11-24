@@ -1,186 +1,152 @@
 # Demos
 
-The native demo matrix verifies that every registered method can use the same
-external workflow:
+## CRC-CODEX demo
+
+The demo data are six tissue regions of the public CRC-CODEX dataset
+(Schürch et al., *Cell* 2020, CC BY 4.0), processed with the repository
+preprocessing: 262 H&E patches of 256 × 256 pixels with 12 normalized CODEX
+channels (92 training, 48 validation and 122 test patches), cell masks, the
+published cell types and cellular neighborhoods, a reference cell table of all
+regions, and one region as registered raw images. The bundle (155 MB) is
+downloaded from Hugging Face to `data/crc_codex_demo/` when it is missing
+(`python scripts/download_crc_codex_demo.py` does only this step); every file
+is checked against its `SHA256SUMS`.
+
+```bash
+bash run_crc_codex_demo.sh --device cuda:0                                   # Pix2Pix and Miphei-ViT
+bash run_crc_codex_demo.sh --device cuda:0 --method rosie --method cut       # any of the ten methods
+```
+
+For each selected method the script trains, predicts the validation and test
+regions, checks the predictions with `validate-submission` and computes the
+image and cell-level metrics. It then runs the
+[biological evaluation](biological_evaluation.md) of the same methods and
+processes the raw region with the [preprocessing pipeline](preprocessing.md);
+`scripts/verify_crc_codex_demo_preprocessing.py` compares the result with the
+values stored in the bundle. A run has succeeded when the script exits with
+status 0 and prints `Verification passed: N/N methods` and
+`CRC-CODEX demo complete: outputs/crc_codex_demo`.
+
+### Run time
+
+Measured on one NVIDIA RTX 3090 (24 GB) with the weights already downloaded;
+each run includes the checksums, the biological evaluation and the
+preprocessing of the raw region.
+
+| Command | Wall time | Peak GPU memory |
+| --- | --- | --- |
+| `bash run_crc_codex_demo.sh --device cuda:0` (Pix2Pix and Miphei-ViT) | 12 min | 5.3 GiB |
+| `--method histoplexer` | 8 min | 17.9 GiB |
+| `--method cyclegan` | 7 min | 14.9 GiB |
+| `--method cut` | 11 min | 22.8 GiB |
+| `--method gigatime_original` | 8 min | 11.5 GiB |
+| `--method gigatime_reg` | 5 min | 6.5 GiB |
+| `--method rosie` | 14 min | 23.5 GiB |
+| `--method hex` | 11 min | 8.6 GiB |
+| `--method dpt_fm` | 4 min | 8.2 GiB |
+
+Peak memory is the GPU memory in use by the process (`nvidia-smi`). CUT and
+ROSIE use the batch sizes of the benchmark and need a GPU with 24 GB.
+
+### Output folders
 
 ```text
-JSON config
-  -> unified train
-  -> method checkpoint
-  -> unified valid/test inference
-  -> HDF5 contract validation
-  -> image, slide-macro, and cell evaluation
+outputs/crc_codex_demo/
+  verification_summary.json          status and duration of every step of every method
+  <method>/
+    resolved_config.{train,infer}.json   configuration after inheritance and overrides
+    native_*.json, native_*.yaml          configuration passed to the method's own code
+    checkpoint(s)/                        trained weights (method-specific layout)
+    predictions/<name>/
+      valid/, test/                       one HDF5 file per region (submission format)
+      test/summary.json                   image metrics, averaged
+      test/metrics_tile_channel.csv       image metrics per patch and channel
+      test/metrics_slide.csv              per region; also metrics_slide_channel.csv
+      test/cell_metrics/                  cell-level Pearson correlation and marker classification
+  biology/                           cell types, neighborhoods, enrichment and scale analyses
+  preprocessing/                     patches, QC, cell table and gates of the raw region
 ```
 
-Three data layers use the same configurations and commands:
+All ten methods together write about 7 GB, most of it checkpoints (HEX
+2.6 GB, ROSIE 1.2 GB).
 
-| Data | Configurations | Content |
+`<name>` is the prediction name of the method (`pix2pix`, `HistoPlexer`,
+`cyclegan`, `CUT`, `Miphei-ViT`, `GigaTIME-Original`, `GigaTIME-Reg`, `ROSIE`,
+`HEX`, `DPT-ctranspath`). The metrics are described in
+[evaluation.md](evaluation.md) and [biological_evaluation.md](biological_evaluation.md).
+
+### What the demo shortens
+
+The configurations are in `configs/crc_codex_demo/`; each extends the
+benchmark configuration of the method in `configs/experiments/` (DPT-FM:
+`configs/foundation_models/ctranspath.json`) and changes only what is listed
+here. The demo trains on 92 patches instead of the full
+training set, so its scores are far below those of the benchmark.
+
+| Method | Benchmark | Demo |
 | --- | --- | --- |
-| `demo_data/` (in the repository) | `configs/demo/` | synthetic fixture for fast tests |
-| `data/crc_codex_patches/` | `configs/crc_codex_patches_demo/` | 12 CRC-CODEX patch pairs, 4 channels, masks and cell table (hosted, checksummed) |
-| `data/crc_codex_demo/` | `configs/crc_codex_demo/` | six whole CRC-CODEX regions with 12 channels, published cell types and neighborhoods, a reference cell table of all regions, and one region as registered raw images |
+| Pix2Pix | 100,000 iterations | 2,000 iterations |
+| HistoPlexer | 100,000 steps, two processes | 600 steps, one process; the EMA generator (warm-up 5,000 steps) therefore equals the generator, and the final weights are used without the validation-based choice of inference weights |
+| CycleGAN | batch 16, 100,000 iterations | batch 8 (batch 16 does not fit into 24 GB with 12 channels), 600 iterations |
+| CUT | two processes × batch 8, 100,000 iterations (50,000 constant, 50,000 decay) | one process × batch 8, 600 iterations (300 constant, 300 decay) |
+| Miphei-ViT | H-Optimus-0 encoder with pretrained weights, up to 100,000 steps | H0-mini encoder without pretrained weights (the H-Optimus weights need a Hugging Face account), up to 2,000 steps |
+| GigaTIME | released checkpoint, no training | the published formulation (segmentation of binarized targets, BCE and Dice losses) trained from scratch for 100 epochs, because the released checkpoint needs a Hugging Face account |
+| GigaTIME-Reg | up to 100,000 steps | up to 2,000 steps |
+| ROSIE | 100,000 iterations, validation every 5,000 | 600 iterations, validation every 200 |
+| HEX | MUSK encoder with pretrained weights; inference stride 14 | MUSK encoder without pretrained weights (they need a Hugging Face account); the full schedule of 120 epochs (600 steps on 92 patches); inference stride 28, so that each window fills a 28 × 28 block instead of a 14 × 14 block |
+| DPT-FM | 15 frozen foundation models, most of them with restricted access | CTransPath (openly available), up to 2,000 steps |
 
-All demo settings shorten training; demo scores are not benchmark results.
+Miphei-ViT, GigaTIME-Reg and DPT-FM keep the early stopping of the benchmark
+(patience of 10 validation epochs); in the runs above they stopped after
+260 to 340 steps.
+All other settings, including batch sizes, losses, learning rates and model
+selection, are those of the benchmark; only the number of data-loading workers
+and the logging differ.
 
-## CRC-CODEX patches
+The evaluation uses the benchmark settings; LPIPS and DISTS are added with
+`python scripts/run_all_method_demos.py --config-dir configs/crc_codex_demo --perceptual ...`.
 
-```bash
-python scripts/download_crc_codex_demo.py          # pinned revision, checks SHA256SUMS
-bash run_all_method_demos.sh --config-dir configs/crc_codex_patches_demo --device cuda:0
-```
+## Checks without a GPU
 
-Outputs are written under `outputs/crc_codex_patches_demo/`.
-(`configs/reviewer_demo` and `scripts/download_crc_codex_reviewer_demo.py`
-remain as aliases.)
-
-## CRC-CODEX regions
-
-Download the demo bundle (155 MB) to `data/crc_codex_demo/`:
-
-```bash
-python scripts/download_crc_codex_demo.py --regions
-```
-
-and run
-
-```bash
-bash run_crc_codex_demo.sh --device cuda:0                     # Pix2Pix and Miphei-ViT
-bash run_crc_codex_demo.sh --device cuda:0 --method rosie      # any registered method with a config in configs/crc_codex_demo/
-```
-
-The script checks every file against the bundle's `SHA256SUMS`, trains and
-evaluates the selected methods, runs the [biological evaluation](biological_evaluation.md)
-on their predicted test cells (`configs/crc_codex_demo/biology.json`), and
-processes the raw region with `configs/crc_codex_demo/preprocessing.json`;
-`scripts/verify_crc_codex_demo_preprocessing.py` then compares the produced
-normalized tiles, patch QC values, H&E tiles and cell means with the values
-stored in the bundle. The bundle is built by `scripts/prepare_crc_codex_demo.py`
-from the output of the repository preprocessing on all CRC-CODEX cores.
-
-## Environment
+A synthetic fixture in `demo_data/` (patches with 4 channels) runs every
+method for one training step on a CPU, as a check of the installation and of
+the method interfaces:
 
 ```bash
-conda env create -f environment.yml
-conda activate heprobench
-pip install "git+https://github.com/lilab-stanford/MUSK.git"   # HEX only
+bash run_all_method_demos.sh --device cpu                   # all ten methods; --method <name> for one
+bash run_evaluation_demo.sh                                 # evaluation of generated predictions
 ```
 
-MUSK is part of the HEX architecture, not a separate method or DPT-FM
-encoder. The HEX demo builds the model without pretrained MUSK weights; the
-HistoPlexer demo builds its frozen VGG19 without downloading weights.
+Results are written to `outputs/demo/` (`verification_summary.json`) and
+`outputs/full_evaluation_demo/`. The configurations are in `configs/demo/`.
+The end-to-end test runs the same matrix (`HEPROBENCH_RUN_E2E=1 pytest -q
+tests/test_end_to_end_demos.py`; `HEPROBENCH_E2E_DEVICE` selects the device).
 
-## Run all methods
-
-Choose an available GPU explicitly when running the full matrix:
+## Clinical demo
 
 ```bash
-bash run_all_method_demos.sh --device cuda:0
+bash run_clinical_demo.sh cpu
 ```
 
-The command sequentially runs the following JSONs:
+Survival and classification models, the comparison with H&E features, the
+interpretable Cox model and the molecular associations on simulated patients
+([clinical evaluation](clinical_evaluation.md)); results in
+`outputs/clinical_demo/`.
 
-| Method | Demo JSON | Prediction directory name |
-| --- | --- | --- |
-| ROSIE | `configs/demo/rosie.json` | `ROSIE` |
-| CUT | `configs/demo/cut.json` | `CUT` |
-| Pix2Pix | `configs/demo/pix2pix.json` | `pix2pix` |
-| CycleGAN | `configs/demo/cyclegan.json` | `cyclegan` |
-| HistoPlexer | `configs/demo/histoplexer.json` | `HistoPlexer` |
-| GigaTIME | `configs/demo/gigatime_original.json` | `GigaTIME-Original` |
-| GigaTIME regression | `configs/demo/gigatime_reg.json` | `GigaTIME-Reg` |
-| Miphei-ViT | `configs/demo/miphei_vit.json` | `Miphei-ViT` |
-| DPT-FM H0-mini | `configs/demo/dpt_fm_h0-mini.json` | `DPT-h0-mini` |
-| HEX | `configs/demo/hex.json` | `HEX` |
+## Individual commands
 
-Passing `--config-dir configs/crc_codex_patches_demo` selects the corresponding JSONs
-under that directory while retaining the same method order and artifact
-checks. The normal default remains `configs/demo` for offline synthetic tests.
-
-The script records every attempted command and exits non-zero if any method or
-artifact contract fails. The machine-readable report is written to:
-
-```text
-outputs/demo/verification_summary.json
-```
-
-By default LPIPS/DISTS are skipped so the matrix tests the training and data
-contracts quickly while retaining RMSE, PSNR, SSIM, diagnostic image metrics,
-slide aggregation, cell PCC, and XGBoost classification. Enable optional paths
-with:
+`run_crc_codex_demo.sh` calls the command-line interface; for one method:
 
 ```bash
-bash run_all_method_demos.sh --device cuda:0 --perceptual
-bash run_all_method_demos.sh --device cuda:0 --profile
+python -m heprobench train --config configs/crc_codex_demo/rosie.json --device cuda:0
+python -m heprobench infer --config configs/crc_codex_demo/rosie.json --split valid --device cuda:0
+python -m heprobench infer --config configs/crc_codex_demo/rosie.json --split test --device cuda:0
+python -m heprobench validate-submission --config configs/crc_codex_demo/rosie.json \
+  --pred-dir outputs/crc_codex_demo/rosie/predictions/ROSIE/test --split test
+python -m heprobench evaluate --config configs/crc_codex_demo/rosie.json \
+  --pred-dir outputs/crc_codex_demo/rosie/predictions/ROSIE --no-perceptual
+python -m heprobench biology --config configs/crc_codex_demo/biology.json --method rosie
 ```
 
-`--profile` runs each native efficiency profiler and attaches its report to the
-corresponding evaluation summary. It is hardware-dependent and substantially
-slower than the default smoke matrix.
-
-One method can be selected while developing an implementation:
-
-```bash
-bash run_all_method_demos.sh --device cuda:0 --method rosie
-bash run_all_method_demos.sh --device cuda:0 --method hex
-```
-
-Existing checkpoints or predictions can be audited without retraining:
-
-```bash
-bash run_all_method_demos.sh \
-  --device cuda:0 \
-  --skip-train \
-  --skip-infer
-```
-
-## Equivalent individual commands
-
-ROSIE illustrates the exact sequence used for every method:
-
-```bash
-python -m heprobench train \
-  --config configs/demo/rosie.json \
-  --device cuda:0
-
-python -m heprobench infer \
-  --config configs/demo/rosie.json \
-  --split valid \
-  --device cuda:0
-
-python -m heprobench infer \
-  --config configs/demo/rosie.json \
-  --split test \
-  --device cuda:0
-
-python -m heprobench validate-submission \
-  --config configs/demo/rosie.json \
-  --pred-dir outputs/demo/rosie/predictions/ROSIE/valid \
-  --split valid
-
-python -m heprobench validate-submission \
-  --config configs/demo/rosie.json \
-  --pred-dir outputs/demo/rosie/predictions/ROSIE/test \
-  --split test
-
-python -m heprobench evaluate \
-  --config configs/demo/rosie.json \
-  --pred-dir outputs/demo/rosie/predictions/ROSIE \
-  --no-perceptual
-```
-
-The parent prediction directory is passed to `evaluate` because cell
-classification fits on `valid/` cell features and scores on `test/` cell
-features.
-
-## Automated regression test
-
-The native E2E test is opt-in because it needs the full dependency stack, a GPU
-for HEX, and several gigabytes of generated model artifacts under `outputs/`:
-
-```bash
-HEPROBENCH_RUN_E2E=1 \
-HEPROBENCH_E2E_DEVICE=cuda:0 \
-pytest -q tests/test_end_to_end_demos.py
-```
-
-Normal unit tests remain fast and do not start native model training.
+`evaluate` receives the parent of `valid/` and `test/` because the cell-level
+classifiers are fitted on validation cells and scored on test cells.

@@ -166,7 +166,8 @@ MUSK is not one of the 15 encoders; it is part of HEX.
 
 ## Demo adapters
 
-`configs/demo/` shortens training and reduces input sizes so that every method
-runs on CPU on the synthetic fixture; `configs/crc_codex_demo/` runs the same
-implementations on the CRC-CODEX demo. The YAML files under `configs/methods/`
+`configs/crc_codex_demo/` runs the benchmark configuration of every method on
+the CRC-CODEX demo data with shortened training; the changes are listed in
+[end_to_end_demo.md](end_to_end_demo.md). `configs/demo/` shortens training and
+reduces input sizes so that every method runs on CPU on the synthetic fixture. The YAML files under `configs/methods/`
 select tiny adapters used only by `run_demo.sh`.
