@@ -4,17 +4,12 @@
   "train": {"learning_rate_g": 0.00003},
   "model": {"model_name": "dpt", "use_lora": false, "encoder": {"name": "uni", "encoder_weights": null, "frozen": true}},
   "output": {"run_dir": "../../outputs/dpt_fm"},
-  "native": {"infer": {"config": {"inference_normalization": "as_run"}}},
   "protocol": {
     "encoder_trainability": "frozen",
     "decoder": "DPT",
     "feature_layers": "last_four",
     "loss": "channel_standard_deviation_weighted_mse",
     "input_size": [256, 256],
-    "training_normalization": "get_new_input_mean_std: H-optimus-0 statistics for hoptimus0 and h0-mini, ImageNet statistics for the other encoders",
-    "inference_normalization": {
-      "as_run": "default; get_input_mean_std, cohort RGB statistics (channel_stats RGB), as used for the benchmark DPT-FM predictions",
-      "training": "get_new_input_mean_std, the same statistics as training"
-    }
+    "normalization": "H-optimus-0 statistics for hoptimus0 and h0-mini, ImageNet statistics for the other encoders, in training and inference"
   }
 }

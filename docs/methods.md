@@ -159,10 +159,8 @@ of 14 pixels.
 decoder that fuses four intermediate feature maps (four stages for Swin) into a
 dense prediction; only the decoder is trained, with the channel-weighted MSE
 loss, learning rate 3 × 10⁻⁵ × √batch, batch 16, early stopping as Miphei-ViT.
-Training normalizes H&E with ImageNet statistics (H-Optimus statistics for
-H-Optimus-0 and H0-mini). The normalization at inference is set by
-`inference_normalization`: `as_run` (default; the dataset RGB statistics, as in
-the benchmark runs) or `training` (the training statistics).
+H&E is normalized with ImageNet statistics (H-Optimus statistics for
+H-Optimus-0 and H0-mini) in training and inference.
 
 MUSK is not one of the 15 encoders; it is part of HEX.
 

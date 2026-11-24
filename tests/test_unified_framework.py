@@ -348,7 +348,7 @@ class DryRunTests(unittest.TestCase):
             self.assertEqual(hepro["train"]["max_steps"], 100000)
             self.assertTrue(hepro["train"]["callbacks"]["early_stopping"]["enabled"])
         dpt, _ = load_experiment_config(ROOT / "configs" / "foundation_models" / "uni.json")
-        self.assertEqual(dpt["native"]["infer"]["config"]["inference_normalization"], "as_run")
+        self.assertNotIn("inference_normalization", json.dumps(dpt))
 
         cycle, _ = load_experiment_config(ROOT / "configs" / "experiments" / "cyclegan.json")
         self.assertEqual(cycle["native"]["train"]["args"]["input_nc"], 3)

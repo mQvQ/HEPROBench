@@ -9,8 +9,7 @@
           256
       ],
       "normalization": {
-          "training": "ImageNet mean/SD (H-Optimus-0 mean/SD for hoptimus0 and h0-mini)",
-          "inference": "set by inference_normalization: as_run = dataset RGB mean/SD, training = training statistics",
+          "statistics": "ImageNet mean/SD (H-Optimus-0 mean/SD for hoptimus0 and h0-mini), in training and inference",
           "applies_to": "RGB input"
       },
       "feature_layers": "last four transformer blocks, or all four Swin stages",

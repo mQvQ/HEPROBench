@@ -40,7 +40,6 @@ from torch.utils.data import DataLoader, Dataset
 from src.dataset import (
     NormalizationLayer,
     get_effective_width_height,
-    get_input_mean_std,
     get_new_input_mean_std,
     get_width_height,
 )
@@ -449,25 +448,11 @@ def main() -> None:
 
     with open(str(base_cfg.data.channel_stats_path), "r") as f:
         channel_stats = json.load(f)
-    # H&E input normalization at inference (config key "inference_normalization"):
-    #   "as_run"   (default) get_input_mean_std, the statistics used for the benchmark
-    #              predictions: H-optimus-0 statistics for myvitmatte/unet with hoptimus0,
-    #              ImageNet for cellvit/vitmatte and other myvitmatte/unet encoders, and
-    #              cohort RGB statistics (channel_stats["RGB"]) for all other models,
-    #              including gigatime and dpt.
-    #   "training" get_new_input_mean_std, the statistics used by src/new_norm_train.py:
-    #              additionally H-optimus-0 statistics for h0-mini and ImageNet/H-optimus-0
-    #              statistics for dpt and linear_adapter_v2.
-    # Both settings give the same statistics for MIPHEI-ViT (hoptimus0) and GigaTIME-Reg.
-    inference_normalization = str(cfg.get("inference_normalization") or "as_run").strip().lower()
-    if inference_normalization == "as_run":
-        channel_stats_rgb = get_input_mean_std(base_cfg, channel_stats["RGB"])
-    elif inference_normalization == "training":
-        channel_stats_rgb = get_new_input_mean_std(base_cfg, channel_stats["RGB"])
-    else:
-        raise ValueError("config.inference_normalization must be 'as_run' or 'training'")
-    cfg["inference_normalization"] = inference_normalization
-    print("inference_normalization:", inference_normalization, flush=True)
+    # H&E input normalization at inference: the statistics used in training
+    # (src/new_norm_train.py): H-optimus-0 statistics for hoptimus0 and h0-mini,
+    # ImageNet statistics for the other foundation-model encoders, and the dataset
+    # RGB statistics (channel_stats["RGB"]) for models without a pretrained encoder.
+    channel_stats_rgb = get_new_input_mean_std(base_cfg, channel_stats["RGB"])
     preprocess_input_fn = NormalizationLayer(channel_stats_rgb, mode="he")
 
     str_dt = h5py.string_dtype(encoding="utf-8")
