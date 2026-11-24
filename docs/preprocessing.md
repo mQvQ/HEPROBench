@@ -111,15 +111,15 @@ over all pixels including padding (no foreground mask).
 instead of each tile. `quantiles_file` (relative to `dataset.root_dir`;
 optional `quantiles_key`, `quantiles_field`) supplies fixed quantiles instead.
 The transform (`normalization.transform: "log1p_quantile"`; `"identity"` keeps
-inputs that are already 8-bit, as in HEMIT) is
+inputs that are already 8-bit, as in HEMIT) clips each marker at `q`, applies
+`log2(1 + x / q)` and scales the result to 0–255:
 
 ```text
-normalized = uint8( ln(1 + min(max(x, 0), q) / q) * 255 )
+normalized = uint8( 255 * log2(1 + min(max(x, 0), q) / q) )
 ```
 
-computed with NumPy in the input dtype and written back into an array of the
-input dtype (`output_dtype: "preserve_input"`), so stored values range from 0 to
-floor(255 ln 2) = 176. `divide_by_log2: true` divides by ln 2 (range 0–255).
+The values are computed with NumPy and written into an array of the input
+dtype (`output_dtype: "preserve_input"`).
 TDigest estimates depend slightly on the order in which samples are added;
 tiles are added in manifest order.
 

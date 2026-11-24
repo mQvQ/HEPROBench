@@ -569,15 +569,13 @@ def run_normalize(ctx: dict[str, Any]) -> dict[str, Any]:
         quantiles, n_fit, origin = _quantiles_from_file(ctx, cfg, names), 0, "file"
     else:
         (quantiles, n_fit), origin = _fit_quantiles(ctx, cfg, rows, names), "fitted"
-    divide_by_log2 = bool(cfg.get("divide_by_log2", False))
     output_dtype = str(cfg.get("output_dtype", "preserve_input"))
     output_rows = []
     for row in rows:
         raw_path = ctx["output_root"] / row["target_raw_path"]
         norm_path = ctx["output_root"] / "patches" / "target_norm" / row["fov_name"] / raw_path.name
         norm_path.parent.mkdir(parents=True, exist_ok=True)
-        np.save(norm_path, ops.log_normalize(np.load(raw_path), quantiles, divide_by_log2=divide_by_log2,
-                                             output_dtype=output_dtype))
+        np.save(norm_path, ops.log_normalize(np.load(raw_path), quantiles, output_dtype=output_dtype))
         output_rows.append({**row, "target_path": relative(norm_path, ctx["output_root"])})
     write_json(
         stats_path,
@@ -589,7 +587,7 @@ def run_normalize(ctx: dict[str, Any]) -> dict[str, Any]:
             "n_fit_units": n_fit,
             "percentile": float(cfg.get("percentile", 99.9)),
             "samples_per_unit": int(cfg.get("samples_per_patch", 10000)),
-            "transform": "uint8(ln(1 + min(x, q) / q) * 255)" + (" / ln 2" if divide_by_log2 else ""),
+            "transform": "uint8(255 * log2(1 + min(x, q) / q))",
             "output_dtype": output_dtype,
             "channels": {name: {"q": float(value)} for name, value in zip(names, quantiles)},
         },
@@ -597,7 +595,7 @@ def run_normalize(ctx: dict[str, Any]) -> dict[str, Any]:
     write_csv(destination, output_rows)
     return stage_report(ctx, "normalize", inputs=[source], outputs=[stats_path, destination],
                         details={"quantile_source": origin, "n_fit_units": n_fit,
-                                 "n_normalized_patches": len(output_rows), "divide_by_log2": divide_by_log2})
+                                 "n_normalized_patches": len(output_rows)})
 
 
 # --------------------------------------------------------------------------- patch QC

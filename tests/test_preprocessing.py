@@ -121,9 +121,7 @@ class OperationTests(unittest.TestCase):
         x = np.asarray([[[0, 50, 100, 1000]]], dtype=np.uint16).reshape(1, 4, 1)
         out = ops.log_normalize(x, [100.0])
         self.assertEqual(out.dtype, np.uint16)
-        self.assertEqual(out.ravel().tolist(), [0, int(np.log1p(0.5) * 255), int(np.log(2) * 255), int(np.log(2) * 255)])
-        self.assertEqual(int(out.max()), 176)
-        self.assertEqual(int(ops.log_normalize(x, [100.0], divide_by_log2=True).max()), 255)
+        self.assertEqual(out.ravel().tolist(), [0, int(np.log2(1.5) * 255), 255, 255])
         self.assertEqual(ops.log_normalize(x.astype(np.float32), [100.0]).dtype, np.float32)
 
     def test_stride_sample(self) -> None:
@@ -139,7 +137,7 @@ class OperationTests(unittest.TestCase):
         rng = np.random.default_rng(1)
         self.assertEqual(ops.robust_nmi(np.zeros((64, 64), np.uint8), np.zeros((64, 64), np.uint16)), 0.0)
         h = rng.integers(0, 256, (64, 64), dtype=np.uint8)
-        d = (rng.random((64, 64)) * 176).astype(np.uint16)
+        d = (rng.random((64, 64)) * 256).astype(np.uint16)
         import cv2
 
         hq = cv2.GaussianBlur(h, (0, 0), sigmaX=1.5) // 16
@@ -247,7 +245,7 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(int(raw[44:, :].max()), 0)  # zero padding below row 300
             norm = np.load(out / edge["target_path"])
             self.assertEqual(norm.dtype, np.uint16)
-            self.assertLessEqual(int(norm.max()), 176)
+            self.assertLessEqual(int(norm.max()), 255)
             stats = json.loads((out / "channel_stats.json").read_text())
             self.assertEqual(stats["quantile_source"], "fitted")
             # cell table: every cell of every FOV; is_eval_cell from the QC-passing tiles

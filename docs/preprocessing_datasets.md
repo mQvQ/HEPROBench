@@ -23,8 +23,8 @@ python -m heprobench preprocess --config configs/preprocessing/<dataset>.json \
 | SPATCH-CODEX | `spatch_codex.json` | adjacent | listed 2048 × 2048 region | 17 | external, not redistributed |
 
 Common to all datasets: 256 × 256 tiles; `q` = 99.9th percentile (TDigest)
-of training tiles; `uint8(ln(1 + min(x, q)/q) · 255)` stored in the input
-dtype (0–176); patch filter `nuclear_std > 11` and `robust_nmi > 0.03`; Mesmer
+of training tiles; log2 normalization to 0–255
+([preprocessing](preprocessing.md#stages)); patch filter `nuclear_std > 11` and `robust_nmi > 0.03`; Mesmer
 on min-max scaled raw intensities with `maxima_algorithm = peak_local_max`;
 GMM labels fitted on all cells (per-FOV quota, cap 500,000, seed 42).
 

@@ -70,7 +70,6 @@
     "fit_patch_fraction": 1.0,
     "fit_patch_seed": 42,
     "quantiles_file": null,
-    "divide_by_log2": false,
     "output_dtype": "preserve_input"
   },
   "patch_qc": {

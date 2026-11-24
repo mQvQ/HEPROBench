@@ -101,15 +101,13 @@ def log_normalize(
     array: np.ndarray,
     quantiles: Sequence[float],
     *,
-    divide_by_log2: bool = False,
     output_dtype: str = "preserve_input",
 ) -> np.ndarray:
-    """``uint8(ln(1 + min(x, q) / q) * 255)`` per channel.
+    """``uint8(255 * log2(1 + min(x, q) / q))`` per channel (range 0 to 255).
 
     The ``uint8`` values are written into an array of the input dtype when
-    ``output_dtype="preserve_input"``, so the stored range is 0 to
-    ``floor(255 * ln 2) = 176``. ``divide_by_log2=True`` maps ``q`` to 255.
-    A channel with ``q <= 0`` (or a non-finite ``q``) is written as zeros.
+    ``output_dtype="preserve_input"``. A channel with ``q <= 0`` (or a
+    non-finite ``q``) is written as zeros.
     """
     values = np.asarray(array)
     q_values = [float(value) for value in quantiles]
@@ -120,9 +118,7 @@ def log_normalize(
     for index, q in enumerate(q_values):
         if not np.isfinite(q) or q <= 0:
             continue
-        transformed = np.log1p(np.clip(values[..., index], 0, q) / q)
-        if divide_by_log2:
-            transformed = transformed / np.log(2.0)
+        transformed = np.log1p(np.clip(values[..., index], 0, q) / q) / np.log(2.0)
         out[..., index] = np.clip(transformed * 255, 0, 255).astype(np.uint8)
     return out
 
