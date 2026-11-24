@@ -1,0 +1,126 @@
+# HEPROBench: instructions for coding agents
+
+HEPROBench trains and evaluates virtual staining methods, which predict
+multiplexed protein images (CODEX, IMC, mIHC) from H&E images, under one
+protocol. The repository holds the ten benchmarked methods, the preprocessing,
+the image, cell-level, biological and clinical evaluation, and the demos below.
+
+## Setup
+
+Run all commands from the repository root.
+
+With conda (Python 3.11, PyTorch from the `pytorch` and `nvidia` channels):
+
+```bash
+conda env create -f environment.yml
+conda activate heprobench
+```
+
+With pip: install `torch` and `torchvision` for the machine first
+(https://pytorch.org/get-started/locally/), then
+
+```bash
+pip install -r requirements-full.txt
+pip install -e .
+```
+
+Optional extras:
+
+- HEX: `pip install "git+https://github.com/lilab-stanford/MUSK.git"`.
+- Preprocessing of raw images: `pip install -r requirements-preprocessing.txt`
+  (VALIS, DeepCell, OpenSlide and StarDist are listed there as comments, are
+  installed separately and are not needed for any demo).
+
+Check the installation with `python -m pytest -q` (about a minute, no data or
+GPU needed). It ends with `passed` and a few `skipped` tests (optional
+packages, and the end-to-end test that runs only with `HEPROBENCH_RUN_E2E=1`).
+
+## Choosing the device
+
+Pass `--device cuda:<index>`. On a shared machine, pick a GPU that
+`nvidia-smi` shows as idle. The quick-start demo needs about 8 GB of GPU
+memory (Pix2Pix 7.3 GB, Miphei-ViT 5.4 GB peak on an RTX 3090).
+
+Without a GPU, run the checks that work on CPU: `python -m pytest -q`,
+`bash run_all_method_demos.sh --device cpu` (all ten methods on a synthetic
+fixture in `demo_data/`, one training step each),
+`bash run_evaluation_demo.sh` and `bash run_clinical_demo.sh cpu`. The
+CRC-CODEX demo accepts `--device cpu` but trains for a long time on a CPU.
+
+## Quick-start demo (real data, GPU)
+
+```bash
+bash run_crc_codex_demo.sh --device cuda:0                       # Pix2Pix and Miphei-ViT
+bash run_crc_codex_demo.sh --device cuda:0 --method rosie        # any of the ten methods
+```
+
+Method names: `pix2pix`, `histoplexer`, `cyclegan`, `cut`, `miphei_vit`,
+`gigatime_original`, `gigatime_reg`, `rosie`, `hex`, `dpt_fm`. The script
+downloads the demo bundle to `data/crc_codex_demo/` if it is missing
+(`python scripts/download_crc_codex_demo.py --regions` does only the download)
+and checks every file against its `SHA256SUMS`.
+
+Success:
+
+- the script exits with status 0; the last lines include
+  `Verification passed: N/N methods` and
+  `CRC-CODEX demo complete: outputs/crc_codex_demo`;
+- `outputs/crc_codex_demo/verification_summary.json` has `"status": "passed"`;
+- per method, `outputs/crc_codex_demo/<method>/predictions/<name>/test/summary.json`
+  and `.../test/cell_metrics/cell_pcc_summary.json` exist;
+- `outputs/crc_codex_demo/biology/biology_manifest.json` and
+  `outputs/crc_codex_demo/preprocessing/preprocessing_manifest.json` exist.
+
+Wall times on one RTX 3090 are listed in `docs/end_to_end_demo.md`, together
+with what the demo shortens. Demo scores are far below those of fully trained
+models; that is expected.
+
+## Clinical demo (simulated patients, CPU)
+
+```bash
+bash run_clinical_demo.sh cpu
+```
+
+Success: exit status 0 and the last line `Clinical demo complete: outputs/clinical_demo`.
+
+## Known pitfalls
+
+- macOS: PyTorch and XGBoost load separate OpenMP runtimes. The shell scripts
+  set `OMP_NUM_THREADS=1` on macOS; set it as well when calling
+  `python -m heprobench evaluate` directly.
+- HEX fails at import without the MUSK package (see Setup).
+- Foundation models with restricted access on Hugging Face (H-Optimus-0,
+  H0-mini, UNI, Virchow2, CONCH, MUSK weights and others) read a token from the
+  environment variable `HF_TOKEN`, and the account must have accepted the
+  model's terms. The demos use none of them: Miphei-ViT and HEX are built
+  without pretrained encoder weights, and DPT-FM uses the openly available
+  CTransPath encoder. Do not ask for or store a token unless the user wants to
+  run with gated weights.
+- First runs download open weights: VGG19 (548 MB, HistoPlexer), ConvNeXt-Small
+  (ROSIE) and CTransPath (DPT-FM). Without internet access these methods fail.
+- In a copy without `.git`, the Miphei-ViT, GigaTIME-Reg and DPT-FM training
+  logs contain `fatal: not a git repository` and the usage text of `git diff`.
+  This is harmless (the training code records the Git state).
+- `data/` and `outputs/` are ignored by Git. Never commit data, weights or
+  predictions.
+
+## Adding a method
+
+Follow `docs/add_method.md`. `python scripts/scaffold_method.py <name>` creates
+the runner, registry entry and experiment configuration;
+`python scripts/check_method.py --config <config> --device cuda:0` runs the
+whole contract (train, infer, validate-submission, evaluate) and reports each
+step. Submission to the benchmark: `CONTRIBUTING.md`.
+
+## Where things are documented
+
+| Topic | File |
+| --- | --- |
+| Overview and installation | `README.md`, `docs/overview.md` |
+| Demos and their output folders | `docs/end_to_end_demo.md` |
+| Command-line reference | `docs/unified_cli.md` |
+| Data and prediction formats | `docs/data_format.md`, `docs/submission_format.md` |
+| Preprocessing | `docs/preprocessing.md` |
+| Evaluation | `docs/evaluation.md`, `docs/biological_evaluation.md`, `docs/clinical_evaluation.md` |
+| Methods and their settings | `docs/methods.md`, `configs/experiments/` |
+| New datasets and methods | `docs/add_dataset.md`, `docs/add_method.md`, `CONTRIBUTING.md` |
