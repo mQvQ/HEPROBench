@@ -115,10 +115,7 @@ python -m heprobench evaluate \
   --pred-dir outputs/evaluation_demo
 ```
 
-Without `--pred-dir`, `evaluate` takes the predictions that `infer` wrote for
-the same configuration (the one directory with `test/` under
-`<output.run_dir>/predictions/`). Use `--valid-pred-dir` when validation
-predictions live elsewhere. Demo JSONs
+Use `--valid-pred-dir` when validation predictions live elsewhere. Demo JSONs
 enable cell evaluation and paper image metrics including LPIPS/DISTS; use
 `--no-cells` or `--no-perceptual` for targeted checks.
 

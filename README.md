@@ -82,40 +82,11 @@ bash run_clinical_demo.sh cpu
    [preprocessing pipeline](docs/preprocessing.md) and a configuration for your
    dataset ([how to add a dataset](docs/add_dataset.md)).
 
-2. **Train a method and predict.** Write a small configuration that takes the
-   benchmark settings of a method and points them to your dataset, for example
-   `my_rosie.json`:
-
-   ```json
-   {
-     "extends": ["configs/experiments/rosie.json"],
-     "data": {
-       "root_dir": "/path/to/dataset",
-       "csv_path": "/path/to/dataset/splits/{split}.csv",
-       "channel_names_file": "/path/to/dataset/channel_names.json"
-     },
-     "output": {"run_dir": "outputs/my_dataset/rosie"}
-   }
-   ```
-
-   ```bash
-   python -m heprobench train --config my_rosie.json
-   python -m heprobench infer --config my_rosie.json
-   ```
-
-   Each method has one file in [`configs/experiments/`](configs/experiments)
-   with the settings used in the benchmark. Add `--dry-run` to see the
-   command without running it.
-
-3. **Evaluate.**
-
-   ```bash
-   python -m heprobench evaluate --config my_rosie.json
-   ```
-
-Predictions from any other model can be evaluated in the same way once they
-are saved in the [prediction format](docs/submission_format.md);
-`python -m heprobench validate-submission` checks the files first.
+2. **Evaluate predictions.** Predictions from any model can be evaluated once
+   they are saved in the [prediction format](docs/submission_format.md):
+   `python -m heprobench validate-submission` checks the files and
+   `python -m heprobench evaluate` computes the image- and cell-level metrics
+   ([command-line reference](docs/unified_cli.md)).
 
 ## Add your own method
 

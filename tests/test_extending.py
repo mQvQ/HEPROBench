@@ -107,7 +107,13 @@ def test_cli_train_runner_example_dry_run(tmp_path):
     config = tmp_path / "experiment.json"
     config.write_text(json.dumps({
         "extends": [str(ROOT / "configs" / "experiments" / "rosie.json")],
-        "data": {"dataset_dir": str(ROOT / "demo_data")},
+        "data": {
+            "root_dir": str(ROOT / "demo_data"),
+            "csv_path": str(ROOT / "demo_data" / "splits" / "{split}.csv"),
+            "train_csv": str(ROOT / "demo_data" / "splits" / "train.csv"),
+            "channel_names_file": str(ROOT / "demo_data" / "channel_names.json"),
+            "targ_channel_names": json.loads((ROOT / "demo_data" / "channel_names.json").read_text()),
+        },
         "train": {"epochs": 3, "learning_rate": 0.001},
         "output": {"run_dir": str(tmp_path / "run")},
     }))

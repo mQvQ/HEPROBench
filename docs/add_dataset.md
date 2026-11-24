@@ -61,30 +61,20 @@ python -m heprobench validate-data --config <experiment.json> --split test
 
 ## 3. Experiment configurations
 
-For each method, a dataset configuration overrides the data block of the
-method's benchmark configuration, for example
+The CRC-CODEX demo configurations are complete examples for all ten methods:
+[`configs/crc_codex_demo/_data.json`](../configs/crc_codex_demo/_data.json)
+sets the data paths that the methods read and the cell evaluation, and
+`configs/crc_codex_demo/<method>.json` adds what each method needs besides
+the benchmark settings it extends: the channel count where the method's own
+code takes it as an argument (`input_nc`/`output_nc` and similar), and the
+checkpoint that `train` writes, which `infer` reads. For a new dataset, copy
+both files and replace the paths, the channel list and the channel counts.
+The demo files also shorten training (`train` block and iteration counts);
+remove those settings to train as in the benchmark.
 
-```json
-{
-  "extends": ["../experiments/miphei_vit.json"],
-  "data": {
-    "root_dir": "/path/to/<dataset>",
-    "csv_path": "/path/to/<dataset>/splits/{split}.csv",
-    "channel_names_file": "/path/to/<dataset>/channel_names.json",
-    "cohort": "<dataset>"
-  },
-  "evaluation": {
-    "cell": {
-      "annotations_csv": "/path/to/<dataset>/cell_annotations.csv",
-      "classification_markers": ["<gating-valid markers>"]
-    }
-  }
-}
-```
-
-`classification_markers` lists the markers that passed the positivity-label
-quality control (`gmm_marker_qc.csv` of the preprocessing); continuous metrics
-use all channels. Channel counts are read from the channel file.
+`evaluation.cell.classification_markers` lists the markers that passed the
+positivity-label quality control (`gmm_marker_qc.csv` of the preprocessing);
+continuous metrics use all channels.
 
 ## 4. What each evaluation needs
 
