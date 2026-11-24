@@ -36,7 +36,7 @@ done
 
 # 3. Preprocessing of one region from the registered H&E and raw CODEX channels.
 "$python_bin" -m heprobench preprocess --config configs/crc_codex_demo/preprocessing.json \
-  --set dataset.root_dir="$bundle/raw"
+  --set dataset.root_dir="$(cd "$bundle" && pwd)/raw"
 "$python_bin" scripts/verify_crc_codex_demo_preprocessing.py --bundle "$bundle" \
   --output outputs/crc_codex_demo/preprocessing
 
