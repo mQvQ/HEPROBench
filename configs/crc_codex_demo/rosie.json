@@ -1,0 +1,7 @@
+{
+  "extends": ["../experiments/rosie.json", "_data.json"],
+  "train": {"total_iteration": 600, "eval_interval": 200, "save_per_iteration": 600},
+  "model": {"checkpoint_path": "../../outputs/crc_codex_demo/rosie/checkpoints/rosie-demo/best_model.pth"},
+  "output": {"run_dir": "../../outputs/crc_codex_demo/rosie", "run_name": "rosie-demo"},
+  "native": {"train": {"args": {"output_nc": 12, "wandb_mode": "disabled"}}}
+}

@@ -1,0 +1,9 @@
+{
+  "extends": ["../experiments/cut.json", "_data.json"],
+  "train": {"total_iterations": 600, "save_latest_freq": 600, "save_per_iteration": 600},
+  "output": {"run_dir": "../../outputs/crc_codex_demo/cut", "run_name": "cut-demo"},
+  "native": {
+    "train": {"launcher": {"type": "python"}, "args": {"input_nc": 12, "output_nc": 12, "n_iters": 300, "n_iters_decay": 300}},
+    "infer": {"config": {"input_nc": 12, "output_nc": 12, "checkpoints_dir": "../../outputs/crc_codex_demo/cut/checkpoints", "name": "cut-demo"}}
+  }
+}

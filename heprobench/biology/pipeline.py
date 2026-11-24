@@ -479,15 +479,22 @@ RUNNERS = {"celltypes": run_celltypes, "enrichment": run_enrichment, "spatial": 
 
 
 def run_biology(config_path: str | Path, stages: list[str] | None = None, output_dir: str | Path | None = None,
-                overrides: list[str] | None = None, dry_run: bool = False) -> dict[str, Any]:
+                overrides: list[str] | None = None, dry_run: bool = False,
+                methods: list[str] | None = None) -> dict[str, Any]:
     config, source = load_config(config_path, overrides)
+    if methods:
+        available = config.get("predictions", {})
+        unknown = [name for name in methods if name not in available]
+        if unknown:
+            raise ValueError(f"Methods {unknown} are not in 'predictions' of {source}; available: {sorted(available)}")
+        config["predictions"] = {name: available[name] for name in methods}
     requested = stages or ["all"]
     selected = list(config.get("stages", STAGES)) if "all" in requested else requested
     unknown = sorted(set(selected) - set(STAGES))
     if unknown:
         raise ValueError(f"Unknown biology stages {unknown}; expected {list(STAGES)}")
     out = Path(output_dir) if output_dir else _resolve(config.get("output_dir", "outputs/biology"), source)
-    plan = {"config": str(source), "stages": selected, "output_dir": str(out)}
+    plan = {"config": str(source), "stages": selected, "methods": list(config.get("predictions", {})), "output_dir": str(out)}
     if dry_run:
         return {"dry_run": True, **plan}
     out.mkdir(parents=True, exist_ok=True)

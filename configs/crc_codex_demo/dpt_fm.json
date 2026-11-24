@@ -1,0 +1,7 @@
+{
+  "extends": ["../foundation_models/ctranspath.json", "_data.json"],
+  "train": {"max_steps": 2000, "num_workers": 4, "wandb_mode": "disabled"},
+  "inference": {"num_workers": 4},
+  "model": {"checkpoint_dir": "../../outputs/crc_codex_demo/dpt_fm/checkpoint"},
+  "output": {"run_dir": "../../outputs/crc_codex_demo/dpt_fm"}
+}

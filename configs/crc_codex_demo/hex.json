@@ -1,0 +1,10 @@
+{
+  "extends": ["../experiments/hex.json", "_data.json"],
+  "train": {"ckpt_every_epochs": 120},
+  "model": {"checkpoint_path": "../../outputs/crc_codex_demo/hex/checkpoints/checkpoint_step_600.pth"},
+  "output": {"run_dir": "../../outputs/crc_codex_demo/hex", "expected_checkpoints": ["checkpoints/checkpoint_step_600.pth"]},
+  "native": {
+    "train": {"args": {"no_musk_pretrained": true}},
+    "infer": {"config": {"no_musk_pretrained": true, "stride": 28}}
+  }
+}

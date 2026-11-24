@@ -152,6 +152,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("biology", help="Biological evaluation: cell types, neighborhoods, enrichment, spatial statistics, scale")
     p.add_argument("--config", required=True)
     p.add_argument("--stage", action="append", default=[], help="all, celltypes, enrichment, spatial, scale; may be repeated")
+    p.add_argument("--method", action="append", default=[],
+                   help="Evaluate only this entry of 'predictions'; may be repeated (default: all entries)")
     p.add_argument("--output-dir", default=None)
     p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
     p.add_argument("--dry-run", action="store_true")
@@ -346,7 +348,7 @@ def main(argv: list[str] | None = None) -> None:
         from .biology.pipeline import run_biology
 
         _print_json(run_biology(args.config, stages=args.stage or ["all"], output_dir=args.output_dir,
-                                overrides=args.set, dry_run=args.dry_run))
+                                overrides=args.set, dry_run=args.dry_run, methods=args.method or None))
     elif args.command == "rank":
         from .ranking import main as rank_main
 

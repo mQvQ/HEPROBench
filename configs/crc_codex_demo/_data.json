@@ -31,6 +31,7 @@
   },
   "evaluation": {
     "cell": {
+      "enabled": true,
       "annotations_csv": "../../data/crc_codex_demo/cell_annotations.csv",
       "classification_markers": [
         "CD4",

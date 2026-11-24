@@ -1,31 +1,9 @@
 {
-  "extends": [
-    "../demo/pix2pix.json",
-    "_data.json"
-  ],
-  "train": {
-    "batch_size": 8,
-    "n_iters": 2000,
-    "n_iters_decay": 0
-  },
-  "output": {
-    "run_dir": "../../outputs/crc_codex_demo/pix2pix",
-    "run_name": "pix2pix-demo"
-  },
+  "extends": ["../experiments/pix2pix.json", "_data.json"],
+  "train": {"n_iters": 2000, "save_latest_freq": 2000},
+  "output": {"run_dir": "../../outputs/crc_codex_demo/pix2pix", "run_name": "pix2pix-demo"},
   "native": {
-    "train": {
-      "args": {
-        "input_nc": 12,
-        "output_nc": 12
-      }
-    },
-    "infer": {
-      "config": {
-        "input_nc": 12,
-        "output_nc": 12,
-        "checkpoints_dir": "../../outputs/crc_codex_demo/pix2pix/checkpoints",
-        "name": "pix2pix-demo"
-      }
-    }
+    "train": {"args": {"input_nc": 12, "output_nc": 12, "save_epoch_freq": 0}},
+    "infer": {"config": {"input_nc": 12, "output_nc": 12, "checkpoints_dir": "../../outputs/crc_codex_demo/pix2pix/checkpoints", "name": "pix2pix-demo"}}
   }
 }

@@ -4,13 +4,45 @@
     "cells": "../../data/crc_codex_demo/reference_cells.csv.gz"
   },
   "predictions": {
+    "pix2pix": {
+      "cells": "../../outputs/crc_codex_demo/pix2pix/predictions/pix2pix/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/pix2pix/predictions/pix2pix/test/cell_metrics/cell_xgb_predictions_test.csv"
+    },
+    "histoplexer": {
+      "cells": "../../outputs/crc_codex_demo/histoplexer/predictions/HistoPlexer/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/histoplexer/predictions/HistoPlexer/test/cell_metrics/cell_xgb_predictions_test.csv"
+    },
+    "cyclegan": {
+      "cells": "../../outputs/crc_codex_demo/cyclegan/predictions/cyclegan/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/cyclegan/predictions/cyclegan/test/cell_metrics/cell_xgb_predictions_test.csv"
+    },
+    "cut": {
+      "cells": "../../outputs/crc_codex_demo/cut/predictions/CUT/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/cut/predictions/CUT/test/cell_metrics/cell_xgb_predictions_test.csv"
+    },
     "miphei_vit": {
       "cells": "../../outputs/crc_codex_demo/miphei_vit/predictions/Miphei-ViT/test/cell_metrics/cell_values_test.csv",
       "readout": "../../outputs/crc_codex_demo/miphei_vit/predictions/Miphei-ViT/test/cell_metrics/cell_xgb_predictions_test.csv"
     },
-    "pix2pix": {
-      "cells": "../../outputs/crc_codex_demo/pix2pix/predictions/pix2pix/test/cell_metrics/cell_values_test.csv",
-      "readout": "../../outputs/crc_codex_demo/pix2pix/predictions/pix2pix/test/cell_metrics/cell_xgb_predictions_test.csv"
+    "gigatime_original": {
+      "cells": "../../outputs/crc_codex_demo/gigatime_original/predictions/GigaTIME-Original/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/gigatime_original/predictions/GigaTIME-Original/test/cell_metrics/cell_xgb_predictions_test.csv"
+    },
+    "gigatime_reg": {
+      "cells": "../../outputs/crc_codex_demo/gigatime_reg/predictions/GigaTIME-Reg/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/gigatime_reg/predictions/GigaTIME-Reg/test/cell_metrics/cell_xgb_predictions_test.csv"
+    },
+    "rosie": {
+      "cells": "../../outputs/crc_codex_demo/rosie/predictions/ROSIE/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/rosie/predictions/ROSIE/test/cell_metrics/cell_xgb_predictions_test.csv"
+    },
+    "hex": {
+      "cells": "../../outputs/crc_codex_demo/hex/predictions/HEX/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/hex/predictions/HEX/test/cell_metrics/cell_xgb_predictions_test.csv"
+    },
+    "dpt_fm": {
+      "cells": "../../outputs/crc_codex_demo/dpt_fm/predictions/DPT-ctranspath/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/dpt_fm/predictions/DPT-ctranspath/test/cell_metrics/cell_xgb_predictions_test.csv"
     }
   },
   "cell_types": {

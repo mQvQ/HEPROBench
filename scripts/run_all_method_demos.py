@@ -100,6 +100,27 @@ def _artifact_step(step: str, paths: list[Path]) -> dict[str, Any]:
     }
 
 
+def _config_path(method: DemoMethod, config_dir: Path | None) -> Path:
+    """`<config_dir>/<method>.json`, else the file name of the synthetic demo config."""
+
+    if config_dir is None:
+        candidates = [ROOT / method.config]
+    else:
+        directory = config_dir.expanduser().resolve()
+        candidates = [directory / f"{method.name}.json", directory / Path(method.config).name]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(f"No demo config for {method.name}: {', '.join(map(str, candidates))}")
+
+
+def _prediction_name(method: DemoMethod, config: dict[str, Any]) -> str:
+    if method.name == "dpt_fm":  # DPT-<encoder>, as written by methods/hepro_pipeline.py
+        encoder = config.get("model", {}).get("encoder", {})
+        return f"DPT-{encoder.get('name') or encoder.get('encoder_name')}"
+    return method.prediction_name
+
+
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", default=None, help="Override every demo device, e.g. cuda:0")
@@ -117,7 +138,7 @@ def _parse_args() -> argparse.Namespace:
         "--config-dir",
         type=Path,
         default=None,
-        help="Directory containing the same demo JSON filenames, for example configs/crc_codex_patches_demo",
+        help="Directory with one config per method (<method>.json), for example configs/crc_codex_demo",
     )
     parser.add_argument(
         "--summary",
@@ -149,16 +170,10 @@ def main() -> int:
     all_passed = True
 
     for method in methods:
-        config_path = (
-            args.config_dir.expanduser().resolve() / Path(method.config).name
-            if args.config_dir
-            else ROOT / method.config
-        )
-        if not config_path.is_file():
-            raise FileNotFoundError(config_path)
+        config_path = _config_path(method, args.config_dir)
         config, source = load_experiment_config(config_path)
         run_dir = get_run_dir(config, method=method.name, task="train", source_path=source)
-        prediction_root = run_dir / "predictions" / method.prediction_name
+        prediction_root = run_dir / "predictions" / _prediction_name(method, config)
         method_result: dict[str, Any] = {
             "method": method.name,
             "config": str(config_path),

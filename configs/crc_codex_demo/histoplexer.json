@@ -1,0 +1,22 @@
+{
+  "extends": ["../experiments/histoplexer.json", "_data.json"],
+  "train": {"total_steps": 600, "save_interval": 600},
+  "model": {"checkpoint_path": "../../outputs/crc_codex_demo/histoplexer/crc-codex-demo_ours_imc01_channels-all_seed-96/checkpoint-step_600.pt"},
+  "output": {
+    "run_dir": "../../outputs/crc_codex_demo/histoplexer",
+    "expected_checkpoints": ["crc-codex-demo_ours_imc01_channels-all_seed-96/checkpoint-step_600.pt"]
+  },
+  "native": {
+    "train": {
+      "launcher": {"type": "python"},
+      "config": {
+        "cohort": "crc-codex-demo",
+        "method": "ours_imc01",
+        "markers": ["DRAQ5", "CD3", "CD4", "CD8", "CD20", "CD38", "CD68", "CD15", "CD45", "Cytokeratin", "aSMA", "CD31"],
+        "output_nc": 12,
+        "ddp": {"enabled": false, "world_size": 1, "backend": "nccl"}
+      }
+    },
+    "infer": {"config": {"output_nc": 12}}
+  }
+}

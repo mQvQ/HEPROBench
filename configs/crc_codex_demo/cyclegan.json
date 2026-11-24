@@ -1,0 +1,9 @@
+{
+  "extends": ["../experiments/cyclegan.json", "_data.json"],
+  "train": {"batch_size": 8, "n_iters": 600, "save_latest_freq": 600},
+  "output": {"run_dir": "../../outputs/crc_codex_demo/cyclegan", "run_name": "cyclegan-demo"},
+  "native": {
+    "train": {"args": {"output_nc": 12, "save_epoch_freq": 0}},
+    "infer": {"config": {"output_nc": 12, "checkpoints_dir": "../../outputs/crc_codex_demo/cyclegan/checkpoints", "name": "cyclegan-demo"}}
+  }
+}

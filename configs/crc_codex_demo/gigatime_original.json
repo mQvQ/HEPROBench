@@ -1,0 +1,20 @@
+{
+  "extends": ["../experiments/gigatime_original.json", "_data.json"],
+  "train": {"epochs": 100, "batch_size": 16, "num_workers": 4},
+  "model": {"checkpoint_path": "../../outputs/crc_codex_demo/gigatime_original/models/gigatime-original-demo/model.pth"},
+  "output": {"run_dir": "../../outputs/crc_codex_demo/gigatime_original", "run_name": "gigatime-original-demo"},
+  "native": {
+    "train": {
+      "zero_shot": false,
+      "args": {"arch": "gigatime", "input_channels": 3, "num_classes": 12, "input_w": 256, "input_h": 256, "window_size": 256, "loss": "BCEDiceLoss", "optimizer": "Adam", "sigmoid": "true"}
+    },
+    "infer": {
+      "config": {
+        "output_nc": 12,
+        "pred_channel_names_file": null,
+        "model_config_path": null,
+        "model_config": {"architecture": "gigatime", "model_args": {"in_chans": 3, "img_size": 256}, "pretrained_cfg": {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]}}
+      }
+    }
+  }
+}

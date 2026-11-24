@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -205,20 +206,45 @@ class DryRunTests(unittest.TestCase):
                     )
                     self.assertTrue(result["native"]["command"])
 
-    def test_crc_codex_patch_configs_are_isolated_from_synthetic_demo(self) -> None:
-        patch_configs = sorted((ROOT / "configs" / "crc_codex_patches_demo").glob("*.json"))
-        patch_configs = [path for path in patch_configs if not path.name.startswith("_")]
-        self.assertEqual(len(patch_configs), 10)
-        for config_path in patch_configs:
-            with self.subTest(config=config_path.name):
-                config, _ = load_experiment_config(config_path)
-                self.assertIn("data/crc_codex_patches", config["data"]["root_dir"])
-                self.assertNotIn("demo_data", json.dumps(config["data"]))
-                self.assertIn("outputs/crc_codex_patches_demo", config["output"]["run_dir"])
-                self.assertIn(
-                    "data/crc_codex_patches",
-                    config["evaluation"]["cell"]["annotations_csv"],
-                )
+    def test_crc_codex_demo_configs_cover_every_method(self) -> None:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        try:
+            from run_all_method_demos import DEMO_METHODS, _config_path, _prediction_name
+        finally:
+            sys.path.pop(0)
+        config_dir = ROOT / "configs" / "crc_codex_demo"
+        biology = json.loads((config_dir / "biology.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(biology["predictions"]), {method.name for method in DEMO_METHODS})
+        with tempfile.TemporaryDirectory() as temp_dir:
+            for method in DEMO_METHODS:
+                with self.subTest(method=method.name):
+                    config_path = _config_path(method, config_dir)
+                    self.assertEqual(config_path.parent, config_dir)
+                    config, _ = load_experiment_config(config_path)
+                    self.assertEqual(config["method"]["name"], method.name)
+                    self.assertIn("data/crc_codex_demo", config["data"]["root_dir"])
+                    self.assertNotIn("demo_data", json.dumps(config["data"]))
+                    run_dir = "../../outputs/crc_codex_demo/" + method.name
+                    self.assertEqual(config["output"]["run_dir"], run_dir)
+                    cells = biology["predictions"][method.name]["cells"]
+                    self.assertTrue(cells.startswith(f"{run_dir}/predictions/{_prediction_name(method, config)}/test/"))
+                    for task in ("train", "infer"):
+                        result = dispatch_method_task(
+                            task=task,
+                            method_name=None,
+                            config_path=config_path,
+                            output_dir=str(Path(temp_dir) / method.name / task),
+                            dry_run=True,
+                        )
+                        command = result["native"]["command"]
+                        native_path = result["native"].get("native_config")
+                        payload = json.loads(Path(native_path).read_text(encoding="utf-8")) if native_path else {}
+                        for key in ("output_nc", "num_classes"):
+                            if key in payload:
+                                self.assertEqual(payload[key], 12)
+                        for flag in ("--output_nc", "--num_classes"):
+                            if f"{flag} " in command:
+                                self.assertIn(f"{flag} 12", command)
 
     def test_demo_inference_configs_match_four_channel_bundle(self) -> None:
         demo_configs = method_demo_configs(ROOT / "configs" / "demo")
