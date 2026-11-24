@@ -28,12 +28,17 @@ conda env create -f environment.yml
 conda activate heprobench
 ```
 
-Without conda, install PyTorch and torchvision for your device, then
+Without conda, in a Python 3.11 environment:
 
 ```bash
 pip install -r requirements-full.txt
 pip install -e .
 ```
+
+Both install PyTorch 2.6.0, whose wheels on PyPI are built for CUDA 12.4 on
+Linux. For another CUDA version, first install `torch==2.6.0` and
+`torchvision==0.21.0` from the [PyTorch index](https://pytorch.org/get-started/previous-versions/)
+for that version.
 
 `pytest` checks the installation in about a minute and needs no data or GPU.
 

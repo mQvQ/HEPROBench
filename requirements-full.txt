@@ -1,6 +1,10 @@
-# Install PyTorch/torchvision for the target CUDA version first, then install
-# this file.  requirements.txt intentionally remains the lightweight demo set.
+# requirements.txt intentionally remains the lightweight demo set.
 -r requirements.txt
+# PyTorch of the benchmark runs. The PyPI wheels are built for CUDA 12.4 (Linux)
+# and for the CPU/MPS (macOS). For another CUDA version, install these two
+# versions from https://pytorch.org/get-started/previous-versions/ first.
+torch==2.6.0
+torchvision==0.21.0
 albumentations>=1.4,<3
 dominate>=2.9
 einops>=0.8
@@ -18,7 +22,8 @@ open-clip-torch>=2.30
 packaging>=23
 pandas>=2.1
 pytorch-lightning==2.5.0.post0
-pyvips>=2.2
+# The binary extra brings its own libvips; a libvips of the system is used when present.
+pyvips[binary]>=3.0
 pytest>=8
 robust_loss_pytorch @ git+https://github.com/jonbarron/robust_loss_pytorch.git@0c25c59ddbd0a14e5d963ae4f3847f8f3974fdc4
 safetensors>=0.4

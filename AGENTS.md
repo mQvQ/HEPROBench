@@ -9,20 +9,27 @@ the image, cell-level, biological and clinical evaluation, and the demos below.
 
 Run all commands from the repository root.
 
-With conda (Python 3.11, PyTorch from the `pytorch` and `nvidia` channels):
+With conda (Python 3.11 from conda-forge; PyTorch 2.6.0 and all other packages
+from PyPI):
 
 ```bash
 conda env create -f environment.yml
 conda activate heprobench
 ```
 
-With pip: install `torch` and `torchvision` for the machine first
-(https://pytorch.org/get-started/locally/), then
+With pip, in a Python 3.11 environment:
 
 ```bash
 pip install -r requirements-full.txt
 pip install -e .
 ```
+
+`requirements-full.txt` pins `torch==2.6.0` and `torchvision==0.21.0`; the PyPI
+wheels are built for CUDA 12.4 on Linux. If `nvidia-smi` reports an older CUDA
+version, or `python -c "import torch; print(torch.cuda.is_available())"` prints
+`False` on a GPU machine, install these two versions for the machine's CUDA
+version from https://pytorch.org/get-started/previous-versions/ and rerun the
+`pip install` commands.
 
 Optional extras:
 

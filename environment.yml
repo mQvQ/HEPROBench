@@ -1,19 +1,11 @@
 name: heprobench
 channels:
-  - pytorch
-  - nvidia
   - conda-forge
-  - defaults
 dependencies:
   - python=3.11
-  - pytorch>=2.1
-  - torchvision
-  - numpy
-  - pillow
-  - h5py
-  - pyyaml
-  - libvips
   - pip
+  # PyTorch and libvips come from PyPI wheels (requirements-full.txt), so that
+  # conda does not install a second build of either.
   - pip:
       - -r requirements-full.txt
       - -e .

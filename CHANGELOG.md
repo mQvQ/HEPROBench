@@ -42,6 +42,12 @@ correspond to version 1.0.0.
 - The cell-level XGBoost readout uses unscaled predicted intensities.
 - Package name `heprobench`, environment name `heprobench`; demo
   configurations under `configs/crc_codex_demo/`.
+- Installation: `environment.yml` takes only Python from conda-forge;
+  `requirements-full.txt` pins PyTorch 2.6.0 / torchvision 0.21.0 and installs
+  libvips with `pyvips[binary]`. Before, the pip step of `conda env create`
+  replaced the CUDA build of PyTorch from the `pytorch` channel by the newest
+  PyPI wheel, and pyvips could load a libvips other than the one it was built
+  against.
 
 ## [0.1.0]
 - First public release: method implementations, JSON CLI, preprocessing and

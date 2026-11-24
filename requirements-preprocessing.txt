@@ -5,8 +5,8 @@ tdigest>=0.5.2
 opencv-python-headless>=4.9
 
 # H&E tile writer of the CRC-CODEX, MT-CODEX and NSCLC-IMC settings
-# (tiling.he_encoding.library = "pyvips"; needs the libvips system library).
-pyvips>=2.2
+# (tiling.he_encoding.library = "pyvips"; the binary extra brings its own libvips).
+pyvips[binary]>=3.0
 
 # Optional stages, installed separately because they pin their own Python,
 # TensorFlow and Java versions:
