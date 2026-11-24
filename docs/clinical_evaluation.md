@@ -6,7 +6,7 @@ cohort identifiers, labels, and checkpoint locations through JSON.
 
 The runnable demo uses deterministic synthetic feature bags and outcomes.
 
-## Reviewer quick start
+## Quick start
 
 Install the full environment, then run:
 
@@ -14,8 +14,8 @@ Install the full environment, then run:
 PYTHON_BIN=python bash run_clinical_demo.sh cpu
 ```
 
-This creates 24 deidentified synthetic patients and exercises four complete
-cross-validation runs:
+This creates synthetic patients and exercises four complete cross-validation
+runs of the deep model, followed by the analyses of the following sections:
 
 - H&E-only AMIL survival;
 - virtual-protein-only AMIL survival;
@@ -23,9 +23,12 @@ cross-validation runs:
 - aligned H&E + virtual-protein MCAT binary classification.
 
 Each run performs patient-level splitting, training, held-out-fold inference,
-and evaluation. Outputs are written below `outputs/clinical_demo/`.
+and evaluation. The script then runs the paired comparison against H&E alone,
+the interpretable Cox model with calibration, and the molecular analysis on
+synthetic tables in the layout of the public TCGA files. Outputs are written
+below `outputs/clinical_demo/`. No patient data are used.
 
-## One CLI, seven stages
+## Deep model: one CLI, eight stages
 
 ```bash
 python -m heprobench clinical \
@@ -38,7 +41,8 @@ python -m heprobench clinical \
 | Stage | Input | Output |
 | --- | --- | --- |
 | `prepare-outcomes` | A local clinical table | Canonical `patient_id`, `slide_id`, outcome manifest |
-| `extract-features` | Per-slide HEPROBench HDF5 predictions | Per-marker and marker-aggregated DINOv2 features |
+| `extract-features` | Per-slide HEPROBench HDF5 predictions | Per-marker and patch features of the virtual-marker encoder |
+| `extract-he-features` | H&E patch images of the same patches | Patch features of the H&E encoder (not part of `all`) |
 | `align-features` | Virtual features, H&E features, patch-ID lists | Patch-aligned H&E and virtual bags |
 | `make-splits` | Canonical manifest and feature folders | Patient-disjoint fold CSVs |
 | `train` | Feature bags, outcomes, split CSVs | Best checkpoint and history for each fold |
@@ -148,9 +152,9 @@ Formal H&E features are 512-dimensional CONCH patch embeddings. Patch identities
 must match the virtual prediction identities; `strict_alignment=true` rejects
 missing matches. This avoids combining features from different tissue tiles.
 
-## Models and historical defaults
+## Model settings
 
-The public JSON defaults reproduce the settings in the audited internal run:
+The formal JSON defaults and the demo settings:
 
 | Setting | Formal value | Demo value |
 | --- | ---: | ---: |
@@ -174,7 +178,7 @@ markers with a transformer, applies cross-attention and bag attention, and
 fuses both representations before prediction.
 
 Survival bin edges are quantiles of the loaded analysis manifest before fold
-training, matching the audited pipeline. Each fold selects the checkpoint with
+training. Each fold selects the checkpoint with
 the lowest validation loss. `inference.split="val"` produces one out-of-fold
 prediction for every slide; use this setting for reported cross-validation
 metrics.
@@ -211,32 +215,122 @@ outputs/clinical/<run>/
 Classification runs instead write `classification_per_fold.csv` and
 `patient_predictions.csv`.
 
-## Internal source audit
+## Implementation
 
-The implementation was checked against the internal benchmark
-`downstream/survival` snapshot on 2026-09-05. The most relevant source hashes
-are recorded here so the refactor can be traced without publishing private
-paths or cohorts:
+The deep model follows MCAT: the virtual channels of each patch are combined
+into one token by a two-layer transformer across channels (8 heads), these
+tokens attend to the H&E patch features in a single-head co-attention layer
+(virtual tokens as queries), each branch passes through a two-layer transformer
+and gated attention pooling, and the two 256-dimensional slide representations
+are concatenated for prediction. Attention layers use
+`torch.nn.MultiheadAttention`.
 
-| Audited source | SHA-256 |
-| --- | --- |
-| `s0_gen_meta.py` | `fcc3498ed428f5bf179c21cd3fb41c6af043f23784d788e34cb70300222f21e2` |
-| `s1_extract_feats.py` | `ac6422d287700a894329b0e2fa30ec50e67249e233a0e91cfd6034e72d3563f4` |
-| `s2_merge_codex_he.py` | `93e36f3a33c1d850eada8a6ef739a1cdaac340d3d4cbd62904e99afa1575140a` |
-| `s3_make_splits.py` | `5511e5ee617056141f2378d15c958d97fa4188d7d3076c1ee335712793d0ac5b` |
-| `s4_clinical_to_survival.py` | `80a73789b942c0e29e73922dea19f5e8b5f709730f15f5452fa563780b3fbc80` |
-| `mica/train_mica.py` | `7daae8b37a0490375834210ece04966ea6bf04758b38ed37eaf55e7900172d7c` |
-| `mica/test_mica.py` | `47574937d4dc7af1c62e1ec40b23c5e8d9f0746d2d11c38f46666b87a6861315` |
-| `mica/core_utils.py` | `38d320df3aee0f6d65443bb9174414bdfe5151711f81cd7f94039e6d3c2d11f1` |
-| `mica/datasets/dataset_survival.py` | `4aacc90cf73b837bddb2a21effe0d0befee0cc9505c2e420bda3f7ebe0706827` |
-| `mica/models/model_coattn.py` | `d84e643033b6cac26f163f3f3b34de78b9b49a405bb00d8b9716ea722e48b2e5` |
-| `mica/models/model_set_mil.py` | `a370971a84b758b77b1fb23a5e9bcd704d4bba3bdc8f010b554691a42f7e93af` |
-| `plot_km_mica.py` | `451fccdda935dddcee170ac5da1acc076d77f6fb167a108e9acd6ee6191c8ecb` |
-| `cox_compare_mica.py` | `1cdcabb544e53e1fd4f6e7226d1920d1fc9699c771406aabe9965308b3271eb6` |
+## Encoders
 
-The refactor removes hard-coded storage locations and replaces the copied
-legacy multi-head-attention implementation with current
-`torch.nn.MultiheadAttention`. It also adds explicit patient-leakage checks,
-machine-readable outputs, patient aggregation, deterministic bootstrap CIs,
-and classification metrics. It is intended to reproduce the analysis logic,
-not to load historical private checkpoints byte-for-byte.
+| Branch | `name` | Encoder | Input | Feature |
+| --- | --- | --- | --- | --- |
+| H&E (`features.he_extractor`) | `conch_v1` | CONCH ViT-B/16 | official CONCH preprocessing | 512, image embedding before projection |
+| | `uni2` | UNI2-h (timm) | 224 px, ImageNet normalization | 1,536 |
+| | `resnet18_ssl` | ResNet18, self-supervised on histology (checkpoint `tenpercent_resnet18.ckpt`) | 224 px, ImageNet normalization | 512 |
+| | `resnet18_imagenet` | ResNet18, torchvision ImageNet weights | 224 px, ImageNet normalization | 512 |
+| Virtual markers (`features.extractor`) | `dinov2_vits14` | DINOv2 ViT-S/14, one channel replicated to RGB | 224 px, ImageNet normalization | 384 per channel |
+| | `kronos` | KRONOS, all channels jointly | 224 px, `uint8/255`, per-marker mean/SD of the KRONOS marker metadata | 384 per channel and patch |
+| | `virtues` | VIRTUES (`virtues-sp32`), protein channels | 128 px (area downsampling), per-slide z-score per channel | 512 per channel and patch |
+
+The encoder code is in [`heprobench/clinical_encoders.py`](../heprobench/clinical_encoders.py).
+CONCH, UNI2, KRONOS and VIRTUES weights are gated by their providers and are
+downloaded with the user's credentials (`HF_TOKEN`). KRONOS maps CD8A, PD-L1,
+PD-1 and Pan-CK to its marker names CD8, PDL1, PD1 and CYTOKERATIN. VIRTUES
+identifies each channel by the ESM-2 (`esm2_t30_150M_UR50D`) embedding of its
+UniProt protein; Pan-CK uses the mean of KRT8 and KRT18 and the nuclear channel
+is excluded (`prepare_virtues_embeddings`). The ResNet18 encoders were used
+with the interpretable model.
+
+## Comparison against H&E alone
+
+```bash
+python -m heprobench clinical-analysis --config configs/demo/clinical_analysis/compare_deep.json
+```
+
+`compare.predictions` maps model names to the `clinical_predictions.csv` of
+deep runs on the same patients and folds, and `compare.baselines` maps each
+model to its H&E-only baseline. Harrell's C-index is computed on the pooled
+out-of-fold risks (and as the mean over folds). The change in C-index against
+the baseline is tested by a paired patient bootstrap (10,000 resamples by
+default, the same draws for all models; percentile 95% CI); a change is
+considered reproducible when the CI excludes zero.
+
+## Interpretable model and calibration
+
+```bash
+python -m heprobench clinical-analysis --config configs/demo/clinical_analysis/interpretable_cox.json
+```
+
+Inputs: a clinical table (`patient`, `time`, `event` and covariates), the
+folds (`splits_<k>.csv` files of `heprobench clinical`, or a `patient,fold`
+table), per-method feature tables with one row per patient (for example
+`cell__mean__<marker>`, the mean cell intensity of each virtual protein marker
+over the sampled patches) and mean-pooled H&E patch features per patient.
+
+- Each model is an L2-penalized Cox regression (lifelines). Within each
+  training fold, features are median-imputed and standardized; H&E features
+  are imputed, standardized, reduced to 32 principal components and
+  standardized again. The penalty is chosen from {0.01, 0.1, 1, 10} by
+  stratified 3-fold cross-validation within the training patients.
+- Out-of-fold risk scores are standardized within each fold and pooled to
+  compute the C-index; the mean C-index over folds is also reported.
+- Contrasts (for example H&E + virtual − H&E) use a paired bootstrap of
+  patients within folds (1,000 resamples) with the fitted models fixed.
+- `cox.adjusted` tests the out-of-fold virtual score in an unpenalized Cox
+  model adjusted for clinical covariates (categorical covariates as indicator
+  variables) and for the out-of-fold H&E risk scores.
+- Calibration: the calibration slope is the coefficient of an unpenalized Cox
+  regression of the outcome on the pooled out-of-fold linear predictor (ideal
+  1). The integrated Brier score uses inverse probability of censoring
+  weighting, survival from each training fold's Breslow baseline hazard and 100
+  time points from the 5th percentile of follow-up (or the first event, if
+  later) to the 80th percentile; the Kaplan–Meier estimate of each training
+  fold is the uninformative reference. Differences against the baseline use a
+  paired patient bootstrap (2,000 resamples).
+
+DAPI is not a marker feature. The interpretable features of the benchmark are
+computed on the same sampled whole-slide patches as the deep model
+([preprocessing](preprocessing.md#whole-slide-images-for-the-clinical-analyses)).
+
+## Molecular consistency (TCGA)
+
+```bash
+python -m heprobench molecular --config configs/demo/molecular.json
+```
+
+The real analysis needs the public TCGA PanCanAtlas files (GDC):
+`EBPlusPlusAdjustPANCAN_IlluminaHiSeq_RNASeqV2.geneExp.tsv`,
+`TCGA.Kallisto.fullIDs.cibersort.relative.tsv`,
+`TCGA_mastercalls.abs_tables_JSedit.fixed.txt` and
+`TCGA_all_leuk_estimate.masked.20170107.tsv` in `raw_dir`, and one slide-level
+feature table per cohort (`patient`, `slide`, `grid__mean__<marker>`,
+`n_cells_detected`, `n_patches`). Only primary-tumour samples are used and
+averaged per patient; RNA is `log2(max(x, 0) + 1)`.
+
+- **Prespecified associations**: per cohort, the Spearman correlation of each
+  virtual marker with its matched mRNA (CD8A–CD8A, CD3–CD3E, CD20–MS4A1,
+  CD68–CD68, CD163–CD163, PD-L1–CD274, PD-1–PDCD1, FOXP3–FOXP3,
+  CD66B–CEACAM8, Pan-CK–mean of KRT8, KRT18 and KRT19), with the CIBERSORT
+  fraction of the matching immune cells, and of Pan-CK with purity (positive)
+  and leukocyte fraction (negative) and of CD3 and CD8 with leukocyte fraction
+  (positive): 21 tests per cohort. CIs from 1,000 patient bootstrap resamples;
+  Benjamini–Hochberg correction across all tests of one method. The H&E cell
+  density (nuclei per patch) is reported for the same targets.
+- **All genes**: the correlation of each virtual marker with every expressed
+  gene (no missing value, median `log2(x+1)` above 1, non-zero variance) and
+  the percentile of the matched gene among the other expressed genes. For the
+  pooled analysis all variables are standardized within each cohort and the
+  genes expressed in all cohorts are used.
+
+## Inputs needed for the TCGA analyses
+
+| Analysis | Public inputs | Produced by |
+| --- | --- | --- |
+| Deep model | H&E whole-slide images (GDC), TCGA-CDR outcomes | `heprobench infer` on sampled patches, `clinical` stages |
+| Interpretable model | as above, plus clinical covariates | cell and grid features of the virtual predictions, H&E patch features |
+| Molecular consistency | the four PanCanAtlas files above | slide-level feature tables |

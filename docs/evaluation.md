@@ -1,115 +1,125 @@
 # Evaluation
 
-The bundled demo provides image targets, cell masks, and annotations for
-exercising the benchmark evaluation interfaces.
-
-## Run the complete evaluation smoke test
-
-Install `requirements-full.txt`, then run:
-
-```bash
-bash run_evaluation_demo.sh
-```
-
-The default uses `configs/demo/pix2pix.json` and CPU profiling. A different
-method JSON and device can be supplied without changing the workflow:
+`python -m heprobench evaluate` scores HDF5 predictions
+([submission format](submission_format.md)) against the reference images and
+cell tables of a dataset. The biological analyses built on the same predicted
+cells are described in [Biological evaluation](biological_evaluation.md), the
+ranking in [Overview score](#overview-score).
 
 ```bash
-bash run_evaluation_demo.sh configs/demo/rosie.json cuda:0
-```
-
-The script creates deterministic valid/test HDF5 predictions, profiles the
-native architecture, and invokes the unified evaluator. This isolates and
-verifies the evaluation stack without requiring a training run or checkpoint.
-To evaluate predictions produced by a method, point the same `evaluate` command
-at a directory containing `valid/` and `test/` subdirectories.
-
-To generate those predictions from freshly trained checkpoints for every
-registered method and then run this evaluator, use:
-
-```bash
-bash run_all_method_demos.sh --device cuda:0
-```
-
-See [the native E2E demo guide](end_to_end_demo.md) for the verified artifact
-contracts and optional `--perceptual`/`--profile` paths.
-
-The equivalent commands are:
-
-```bash
-python scripts/prepare_demo_submission.py \
-  --config configs/demo/pix2pix.json \
-  --output outputs/full_evaluation_demo/submission
-
-python -m heprobench profile \
-  --config configs/demo/pix2pix.json \
-  --output-dir outputs/full_evaluation_demo/profile \
-  --device cpu
-
 python -m heprobench evaluate \
-  --config configs/demo/pix2pix.json \
-  --pred-dir outputs/full_evaluation_demo/submission \
-  --efficiency-json outputs/full_evaluation_demo/profile/efficiency.json
+  --config <experiment.json> \
+  --pred-dir <run>/predictions        # contains valid/ and test/
 ```
 
-LPIPS and DISTS are enabled by the demo JSONs and require the full dependencies.
-For a faster dependency-light check, pass `--no-perceptual`; all other image,
-slide, and cell metrics still run.
+`--no-perceptual` skips LPIPS and DISTS; `--no-cells` skips the cell level;
+`--efficiency-json` attaches a result of `heprobench profile`.
 
-## Image and slide metrics
+## Image level
 
-The paper-compatible image metrics are RMSE, PSNR, local-window SSIM from
-`skimage.metrics.structural_similarity`, LPIPS, and DISTS. MAE, MSE, and pixel
-Pearson are retained as additional diagnostics. Values are first written per
-tile and marker, then aggregated into per-slide/per-marker and per-slide tables.
-The primary summary is a macro mean over slides, so slides with more tiles do
-not dominate the result. The historical tile-weighted summary is also retained.
+For every test patch and marker, RMSE, PSNR (data range 255), SSIM
+(`skimage.metrics.structural_similarity`, local windows, data range 255),
+pixel Pearson correlation, LPIPS (AlexNet) and DISTS are computed. LPIPS and
+DISTS take each marker as a three-channel image scaled to [−1, 1] and are
+computed on a slide-balanced sample of 3,000 test patches (seed 42; all patches
+when there are fewer).
 
-LPIPS and DISTS are calculated separately for each marker by repeating the
-single marker as three channels and scaling it to `[-1, 1]`. Formal runs use
-deterministic slide-balanced patch sampling; the eight-patch demo evaluates all
-available test patches.
+The values reported in the benchmark (`summary.json` → `benchmark`) are
 
-## Cell-level protocol
+- SSIM, PSNR, RMSE, LPIPS, DISTS: mean over markers within a patch, then mean
+  over patches. A patch without a finite PSNR (identical images) counts as
+  100 dB.
+- Pixel PCC: computed per marker and patch, averaged over patches and markers
+  within a slide and then over slides.
 
-Each mask is an integer segmentation map. `0` denotes background and positive
-integers are cell IDs that are unique within a slide. The evaluator averages
-predicted marker intensity over every cell, including cells represented by more
-than one patch.
+Per-patch, per-slide-and-marker and per-slide tables are written next to the
+summary (`metrics_tile_channel.csv`, `metrics_slide_channel.csv`,
+`metrics_slide.csv`).
 
-Two cell-level analyses are then run:
+## Cell level
 
-- per-slide/per-marker PCC between predicted and ground-truth cell expression;
-- marker-specific XGBoost classifiers fitted on validation-cell predicted
-  features and evaluated on test cells, reporting AUROC, balanced accuracy, F1,
-  and confusion counts.
+Cell masks are integer maps (0 = background; IDs unique within a slide). The
+predicted intensity of a cell is the mean over all its pixels in the patches of
+the split, so a cell that crosses a patch border is counted once. Cells are
+assigned to the split of the patch that contains their centroid; the cell table
+(`evaluation.cell.annotations_csv`) lists the cells of each split with their
+measured cell-mean intensities and binary labels.
 
-The demo annotations contain continuous expression and synthetic median-gated
-positive labels. These labels exist solely to make both classes available in a
-small deterministic smoke test; they are not biological annotations or paper
-results. Formal datasets can point `evaluation.cell.annotations_csv` to their
-real segmentation-derived cell table and set the full XGBoost parameters in
-JSON.
+- **Cell PCC**: Pearson correlation between predicted and measured cell-mean
+  intensities per slide and marker, averaged over slides for each marker and
+  then over markers. It is computed for all markers.
+- **Binary metrics** (F1, balanced accuracy, AUROC, AUPRC) are computed for the
+  gating-valid markers (`evaluation.cell.classification_markers`). For each
+  method, dataset and marker, an XGBoost classifier (500 trees, learning rate
+  0.05, depth 5, subsample and column subsample 0.8, L2 1,
+  `scale_pos_weight` = negatives/positives of the training cells, seed 0) is
+  trained on validation cells to predict the reference label from the
+  predicted cell-mean intensities of all predicted channels
+  (`evaluation.cell.feature_markers`; unscaled). F1 and balanced accuracy are
+  computed on test cells at a predicted probability of 0.5; AUROC and AUPRC
+  (average precision) from the probabilities. Test cells are pooled within a
+  marker and the values are averaged over markers. Reference thresholds are
+  not applied to predictions, because the methods predict on different scales.
+
+Binary reference labels come from a two-component Gaussian mixture fitted to
+the cell intensities of each cohort and marker: a cell is positive when the
+posterior of the high-intensity component exceeds 0.5. A marker is
+gating-valid when the two component means are separated by at least 1.5 pooled
+standard deviations and its positive rate is between 0.01 and 0.99
+([preprocessing](preprocessing.md#cell-labels)).
+
+The per-cell test probabilities of the readout are written to
+`cell_metrics/cell_xgb_predictions_test.csv`; they define predicted positivity
+for the marker-defined spatial statistics.
+
+## Overview score
+
+```bash
+python -m heprobench rank --table results_long.csv --ood-table transfer.csv --output ranking.csv
+```
+
+`results_long.csv` has one row per method, dataset and metric (`ssim`,
+`rmse`, `psnr`, `pixel_pcc`, `lpips`, `dists`, `cell_pcc`, `f1`, `auroc`,
+`auprc`, `balanced_accuracy`). Each metric is averaged over datasets and
+min–max normalized across methods, with lower-is-better metrics (RMSE, LPIPS,
+DISTS) inverted. Normalized metrics are averaged within the image level and
+within the cell level, and the overview score is the mean of the two level
+means; the cell-level rank uses the cell-level mean alone. The optional
+transfer table gives the robustness score: SSIM, LPIPS (inverted) and Cell
+AUROC min–max normalized across methods for each transfer target and averaged
+over targets and metrics.
+
+## Computational efficiency
+
+`python -m heprobench profile --config <experiment.json> --output-dir <dir>`
+runs the method's measurement scripts: parameter count, FLOPs and inference
+time on one 2,048 × 2,048-pixel field of view (`evaluation.efficiency.region_size`),
+batch size 1. GFLOPs are reported per field of view, i.e. per forward pass
+multiplied by the number of passes needed to cover it, including all sliding
+windows of ROSIE and HEX. The benchmark measured 17 output channels under a
+12 GB GPU memory limit.
+
+## Demo
+
+```bash
+bash run_evaluation_demo.sh                  # generated predictions, CPU
+bash run_all_method_demos.sh --device cuda:0 # trained demo models, then evaluate
+```
+
+The demo cell table under `demo_data/` uses median-gated labels so that both
+classes occur in a small synthetic fixture; the CRC-CODEX demo uses the
+labels of the benchmark.
 
 ## Outputs
 
 ```text
 <test-prediction-dir>/
-  metrics.csv
-  metrics_tile_channel.csv
-  metrics_slide_channel.csv
-  metrics_slide.csv
-  summary.json
+  summary.json                 benchmark block, slide-macro and tile-weighted means
+  metrics.csv, metrics_tile_channel.csv, metrics_slide_channel.csv, metrics_slide.csv
   cell_metrics/
-    cell_values_valid.csv
-    cell_values_test.csv
-    cell_pcc_per_slide_marker.csv
-    cell_pcc_summary.json
-    cell_classification_per_marker.csv
-    cell_classification_per_slide_marker.csv
+    cell_values_valid.csv, cell_values_test.csv
+    cell_pcc_per_slide_marker.csv, cell_pcc_summary.json
+    cell_classification_per_marker.csv, cell_classification_per_slide_marker.csv
     cell_classification_summary.json
+    cell_xgb_predictions_test.csv
 ```
-
-`summary.json` also embeds the computational-efficiency report supplied through
-`--efficiency-json`: parameter counts, FLOPs/GFLOPs per patch, latency per
-region, device, precision, batch size, patch size, and region size.

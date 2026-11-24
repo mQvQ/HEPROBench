@@ -7,7 +7,7 @@ python -m heprobench train --config EXPERIMENT.json
 python -m heprobench infer --config EXPERIMENT.json
 ```
 
-All ten bundled method JSONs are exercised through train, valid/test inference,
+All bundled method JSONs are exercised through train, valid/test inference,
 HDF5 validation, and evaluation by:
 
 ```bash
@@ -166,38 +166,25 @@ PYTHON_BIN=python bash run_clinical_demo.sh cpu
 See [the clinical evaluation reference](clinical_evaluation.md) for the HDF5,
 feature-bag, outcome-manifest, split, metric, and privacy contracts.
 
-## Preprocessing reference
+## Analyses
 
-CRC-CODEX preprocessing uses a dataset JSON rather than a method JSON:
+| Command | Purpose | Reference |
+| --- | --- | --- |
+| `python -m heprobench preprocess --config <dataset.json> [--stage ...]` | registration, tiling, normalization, patch QC, segmentation, cell tables, positivity labels | [Preprocessing](preprocessing.md) |
+| `python -m heprobench biology --config <biology.json> [--stage ...]` | cell types, neighborhoods, enrichment, spatial statistics, scale | [Biological evaluation](biological_evaluation.md) |
+| `python -m heprobench rank --table <long.csv> --output <ranking.csv>` | overview score and ranks | [Evaluation](evaluation.md#overview-score) |
+| `python -m heprobench clinical-analysis --config <analysis.json> [--stage ...]` | C-index comparison, interpretable Cox model, calibration | [Clinical evaluation](clinical_evaluation.md) |
+| `python -m heprobench molecular --config <molecular.json>` | TCGA molecular consistency | [Clinical evaluation](clinical_evaluation.md#molecular-consistency-tcga) |
 
-```bash
-python -m heprobench preprocess \
-  --config configs/preprocessing/crc_codex.json \
-  --dry-run
-```
-
-`--stage` may be repeated to run selected stages. Registration and its manual
-QC should be run first; after every FOV is accepted or rejected, run the image
-and cell stages:
-
-```bash
-python -m heprobench preprocess \
-  --config configs/preprocessing/crc_codex.json \
-  --stage tile --stage normalize --stage patch-qc \
-  --stage segment --stage cell-extract --stage gate
-```
-
-All parameters support `--set KEY=VALUE`, for example
-`--set patch_qc.robust_nmi_min=0.03`. See
-[the CRC-CODEX preprocessing reference](preprocessing_crc_codex.md) for the
-input contract, manual-QC checkpoint, scientific definitions, and outputs.
+All configuration-driven commands accept `--set KEY=VALUE` (dotted keys, JSON
+values) and `--dry-run` where listed by `--help`.
 
 ## Foundation-model authentication
 
-Gated Hugging Face models read `HF_TOKEN` from the environment. Tokens must not
-be written into source files or JSON. Local-only weights are referenced by path
-in their encoder JSON. `methods/pfm/specs.json` explicitly marks revisions and
-checksums that still need pinning before an archival reproducibility release.
+Gated Hugging Face models read `HF_TOKEN` from the environment. Local-only
+weights are referenced by path in their encoder JSON. `methods/pfm/specs.json`
+records the source, revision and checksum of each encoder where they are
+known.
 
 The `miphei_vit` and `dpt_fm` demo JSON files deliberately use an unpretrained
 H0-mini encoder. They exercise the retained decoder and training pipeline
