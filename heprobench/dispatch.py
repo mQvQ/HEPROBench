@@ -31,7 +31,12 @@ def dispatch_method_task(
 ) -> dict[str, Any]:
     raw_config, source_path = load_experiment_config(config_path)
     configured_method = raw_config.get("method")
+    extra_registries: list[Path] = []
     if isinstance(configured_method, dict):
+        registry = configured_method.get("registry")
+        if registry:
+            registry_path = Path(str(registry)).expanduser()
+            extra_registries.append(registry_path if registry_path.is_absolute() else source_path.parent / registry_path)
         configured_method = configured_method.get("name")
     if not method_name:
         method_name = str(configured_method or "").strip()
@@ -39,7 +44,7 @@ def dispatch_method_task(
         raise ValueError(
             f"No method selected: add method.name to {source_path} or pass --method"
         )
-    method = resolve_method(method_name)
+    method = resolve_method(method_name, extra=extra_registries)
     if task not in method.tasks:
         supported = ", ".join(sorted(method.tasks)) or "none"
         raise ValueError(f"Method '{method.name}' does not support task '{task}'. Supported: {supported}")

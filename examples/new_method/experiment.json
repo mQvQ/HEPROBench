@@ -1,0 +1,27 @@
+{
+  "schema_version": "heprobench_experiment_v1",
+  "method": {"name": "linear_rgb", "registry": "registry.json"},
+  "data": {
+    "root_dir": "../new_dataset/toy",
+    "train_csv": "../new_dataset/toy/splits/train.csv",
+    "valid_csv": "../new_dataset/toy/splits/valid.csv",
+    "test_csv": "../new_dataset/toy/splits/test.csv",
+    "csv_path": "../new_dataset/toy/splits/{split}.csv",
+    "channel_names_file": "../new_dataset/toy/channel_names.json",
+    "cohort": "toy"
+  },
+  "train": {"seed": 0},
+  "inference": {"splits": ["valid", "test"]},
+  "evaluation": {
+    "split": "test",
+    "image": {"metrics": ["rmse", "pearson", "psnr", "ssim"], "perceptual": {"enabled": false}},
+    "cell": {
+      "enabled": true,
+      "annotations_csv": "../new_dataset/toy/cell_annotations.csv",
+      "threshold": 0.5,
+      "seed": 0,
+      "xgb_params": {"n_estimators": 20, "max_depth": 3}
+    }
+  },
+  "output": {"run_dir": "../../outputs/examples/linear_rgb"}
+}

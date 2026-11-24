@@ -48,8 +48,38 @@ def _load_json_object(path: Path) -> dict[str, Any]:
     return payload
 
 
-def load_method_registry(path: str | Path | None = None) -> dict[str, MethodSpec]:
-    source_path = Path(path).resolve() if path else METHOD_REGISTRY_PATH
+EXTRA_REGISTRY_ENV = "HEPROBENCH_METHOD_REGISTRY"
+
+
+def _extra_registry_paths(extra: list[str | Path] | None) -> list[Path]:
+    """Additional registries from the argument and from ``$HEPROBENCH_METHOD_REGISTRY``.
+
+    The variable holds one or more registry files separated by the path separator.
+    """
+    import os
+
+    paths = [Path(p) for p in (extra or [])]
+    paths += [Path(p) for p in os.environ.get(EXTRA_REGISTRY_ENV, "").split(os.pathsep) if p]
+    return [p.expanduser().resolve() for p in paths]
+
+
+def load_method_registry(path: str | Path | None = None, extra: list[str | Path] | None = None) -> dict[str, MethodSpec]:
+    """Built-in methods plus methods registered in additional registry files.
+
+    Entry points in the built-in registry are relative to the repository root;
+    entry points in an additional registry are relative to that registry file.
+    A method in an additional registry may not reuse a built-in name.
+    """
+    methods = _load_registry_file(Path(path).resolve() if path else METHOD_REGISTRY_PATH, REPO_ROOT)
+    for extra_path in _extra_registry_paths(extra):
+        for name, spec in _load_registry_file(extra_path, extra_path.parent).items():
+            if name in methods:
+                raise ValueError(f"Method '{name}' in {extra_path} is already registered")
+            methods[name] = spec
+    return methods
+
+
+def _load_registry_file(source_path: Path, base_dir: Path) -> dict[str, MethodSpec]:
     payload = _load_json_object(source_path)
     raw_methods = payload.get("methods")
     if not isinstance(raw_methods, dict):
@@ -68,7 +98,7 @@ def load_method_registry(path: str | Path | None = None) -> dict[str, MethodSpec
                 raise ValueError(f"Invalid task '{task_name}' for method '{name}'")
             entrypoint = Path(str(task_raw["entrypoint"]))
             if not entrypoint.is_absolute():
-                entrypoint = REPO_ROOT / entrypoint
+                entrypoint = base_dir / entrypoint
             raw_args = task_raw.get("args", [])
             if not isinstance(raw_args, list) or not all(isinstance(item, str) for item in raw_args):
                 raise ValueError(f"Invalid args for {name}.{task_name}")
@@ -85,8 +115,8 @@ def load_method_registry(path: str | Path | None = None) -> dict[str, MethodSpec
     return methods
 
 
-def resolve_method(name: str, path: str | Path | None = None) -> MethodSpec:
-    methods = load_method_registry(path)
+def resolve_method(name: str, path: str | Path | None = None, extra: list[str | Path] | None = None) -> MethodSpec:
+    methods = load_method_registry(path, extra)
     key = name.strip().lower()
     if key in methods:
         return methods[key]

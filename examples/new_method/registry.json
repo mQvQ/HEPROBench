@@ -1,0 +1,14 @@
+{
+  "methods": {
+    "linear_rgb": {
+      "display_name": "Linear RGB baseline",
+      "paradigm": "per-pixel regression",
+      "aliases": [],
+      "tasks": {
+        "train": {"entrypoint": "runner.py"},
+        "infer": {"entrypoint": "runner.py"}
+      },
+      "source": {"implementation": "examples/new_method/runner.py"}
+    }
+  }
+}
