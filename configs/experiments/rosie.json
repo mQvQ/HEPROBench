@@ -15,6 +15,6 @@
   "output": {"run_dir": "../../outputs/rosie", "run_name": "rosie-benchmark"},
   "native": {
     "train": {"args": {"output_nc": 60, "preprocess": "auto", "wandb_project": "heprobench", "wandb_mode": "offline"}},
-    "infer": {"config": {"stride": 8, "patch_size": 256, "crop_size": 128, "img_size": 224, "pred_scale": 255.0, "compression": "lzf", "overwrite": false}}
+    "infer": {"config": {"stride": 8, "patch_size": 256, "crop_size": 128, "img_size": 224, "pred_scale": 255.0, "compression": "lzf", "gzip_level": 4, "preprocess_backend": "grid_sample", "overwrite": false}}
   }
 }

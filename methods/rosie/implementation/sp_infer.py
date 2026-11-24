@@ -341,6 +341,10 @@ def _build_grid_base(
     off = (torch.arange(img_size, device=device, dtype=torch.float32) + 0.5 - (img_size / 2.0)) * (
         float(crop_size) / float(img_size)
     )
+    # Pixel-center alignment of the sampling grid: shift by half a source pixel
+    # so that grid_sample reproduces the integer crop
+    # [center - crop/2 : center + crop/2] followed by a resize to img_size.
+    off = (off - 0.5).clamp(-crop_size / 2.0, crop_size / 2.0 - 1.0)
     off_x_norm = (2.0 * off) / float(mosaic_w)
     off_y_norm = (2.0 * off) / float(mosaic_h)
     gy, gx = torch.meshgrid(off_y_norm, off_x_norm, indexing="ij")
@@ -394,11 +398,10 @@ def _load_model(checkpoint_path: str, num_outputs: int, device: torch.device) ->
         state = state["model_state_dict"]
     if isinstance(state, dict):
         state = _strip_module_prefix(state)
-    try:
-        model.load_state_dict(state, strict=True)
-    except RuntimeError as e:
-        print(f"[WARN] strict load failed: {e}")
-        model.load_state_dict(state, strict=False)
+    model.load_state_dict(state, strict=True)
+    invalid = [k for k, v in state.items() if torch.is_tensor(v) and not torch.isfinite(v).all()]
+    if invalid:
+        raise RuntimeError(f"Nonfinite ROSIE checkpoint tensors: {invalid}")
     model = model.to(device)
     model.eval()
     return model
@@ -723,6 +726,8 @@ def main() -> None:
                                     outputs = model(x)
 
                             preds = outputs.to(dtype=torch.float32).cpu().numpy()
+                            if not np.isfinite(preds).all():
+                                raise RuntimeError("Nonfinite ROSIE predictions before rasterization")
                             for j, (_cy, _cx, oy, ox, bh, bw) in enumerate(batch):
                                 patch_pred[oy : oy + bh, ox : ox + bw, :] = preds[j]
 
