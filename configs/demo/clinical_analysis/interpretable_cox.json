@@ -1,0 +1,36 @@
+{
+  "schema_version": "heprobench_clinical_analysis_v1",
+  "stages": ["cox", "calibration"],
+  "data": {
+    "clinical": "../../../outputs/clinical_demo/data/analysis/SYNA_clinical.csv",
+    "folds": "../../../outputs/clinical_demo/data/analysis/SYNA_folds.csv",
+    "features": {
+      "method_a": "../../../outputs/clinical_demo/data/analysis/SYNA_method_a_slide_features.csv"
+    },
+    "he_embeddings": {
+      "HE": "../../../outputs/clinical_demo/data/analysis/SYNA_he_embedding.csv"
+    }
+  },
+  "cox": {
+    "models": [
+      {"name": "HE", "he": "HE"},
+      {"name": "cell_mean", "features": {"table": "method_a", "pattern": "cell__mean__{}",
+        "markers": ["CD8A", "CD3", "CD20", "CD68", "CD163", "PD-L1", "PD-1", "FOXP3", "CD66B", "PANCK"]}},
+      {"name": "HE_cell", "he": "HE", "features": {"table": "method_a", "pattern": "cell__mean__{}",
+        "markers": ["CD8A", "CD3", "CD20", "CD68", "CD163", "PD-L1", "PD-1", "FOXP3", "CD66B", "PANCK"]}}
+    ],
+    "penalties": [0.01, 0.1, 1.0, 10.0],
+    "inner_folds": 3,
+    "pca_components": 8,
+    "seed": 20261020,
+    "bootstrap": 100,
+    "contrasts": [["HE_cell", "HE"]],
+    "adjusted": [{"virtual": "cell_mean", "he_models": ["HE"], "covariates": ["age", "stage"]}]
+  },
+  "calibration": {
+    "bootstrap": 50,
+    "seed": 20261101,
+    "contrasts": [["HE_cell", "HE"]]
+  },
+  "output_dir": "../../../outputs/clinical_demo/interpretable_cox"
+}

@@ -110,9 +110,9 @@ def extract_virtual_features(config: dict[str, Any], source_path: Path) -> dict[
     if configured_device is None:
         configured_device = "cuda" if torch.cuda.is_available() else "cpu"
     device = torch.device(str(configured_device))
+    if strategy not in {"dinov2_vits14", "summary_stats", "kronos", "virtues"}:
+        raise ValueError("features.extractor.name must be 'dinov2_vits14', 'kronos', 'virtues' or 'summary_stats'")
     model = _load_dinov2(extractor_cfg, device) if strategy == "dinov2_vits14" else None
-    if strategy not in {"dinov2_vits14", "summary_stats"}:
-        raise ValueError("features.extractor.name must be 'dinov2_vits14' or 'summary_stats'")
     input_size = int(extractor_cfg.get("input_size", 224))
     batch_size = int(extractor_cfg.get("batch_size", 128))
     overwrite = bool(extractor_cfg.get("overwrite", False))
@@ -130,6 +130,10 @@ def extract_virtual_features(config: dict[str, Any], source_path: Path) -> dict[
                 slides.append({"slide_id": slide_name, "status": "existing", "path": str(output_path)})
                 continue
             slide_dir.mkdir(parents=True, exist_ok=True)
+            if strategy in {"kronos", "virtues"}:
+                slides.append(_encode_multiplex_slide(strategy, extractor_cfg, predictions, channel_names, patch_ids,
+                                                      slide_name, slide_dir, output_path, feature_cfg, device))
+                continue
             channel_features: list[np.ndarray] = []
             channel_index: list[dict[str, Any]] = []
             for channel_index_value, channel_name in enumerate(channel_names):
@@ -187,6 +191,59 @@ def extract_virtual_features(config: dict[str, Any], source_path: Path) -> dict[
     if not slides:
         raise ValueError(f"No .h5 prediction files found under {input_dir}")
     return {"stage": "extract-features", "extractor": strategy, "slides": slides}
+
+
+def _encode_multiplex_slide(strategy, extractor_cfg, predictions, channel_names, patch_ids, slide_name, slide_dir,
+                            output_path, feature_cfg, device) -> dict[str, Any]:
+    """KRONOS or VIRTUES: one pass over all channels of a slide (see clinical_encoders.py)."""
+    from .clinical_encoders import kronos_features, virtues_features
+
+    batch_size = int(extractor_cfg.get("batch_size", 2))
+    if strategy == "kronos":
+        patch, channels = kronos_features(predictions, channel_names, device, batch_size=batch_size)
+        names = list(channel_names)
+    else:
+        patch, channels, names = virtues_features(predictions, channel_names, extractor_cfg["embeddings_dir"], device, batch_size=batch_size)
+    if not (np.isfinite(patch).all() and np.isfinite(channels).all()):
+        raise ValueError(f"{slide_name}: non-finite {strategy} features")
+    np.save(output_path, channels.astype(np.float32))
+    np.save(slide_dir / str(feature_cfg.get("virtual_aggregated_file", "virtual_aggregated.npy")), patch.astype(np.float32))
+    (slide_dir / str(feature_cfg.get("patch_ids_file", "patch_ids.json"))).write_text(json.dumps(patch_ids, indent=2) + "\n", encoding="utf-8")
+    (slide_dir / "channels.json").write_text(
+        json.dumps([{"index": i, "name": n} for i, n in enumerate(names)], indent=2) + "\n", encoding="utf-8")
+    return {"slide_id": slide_name, "status": "written", "n_patches": int(channels.shape[0]), "n_channels": int(channels.shape[1]),
+            "feature_dim": int(channels.shape[2]), "path": str(output_path), "encoder": strategy}
+
+
+def extract_he_features(config: dict[str, Any], source_path: Path) -> dict[str, Any]:
+    """Encode the H&E patches of every slide with the configured H&E encoder.
+
+    Patch images are read from ``features.he_patch_root/<slide_id>/<patch_id>.<ext>`` in the
+    order of the slide's virtual-feature ``patch_ids.json``; the output is the
+    ``features.he_file_pattern`` tensor and its patch-ID list in ``features.he_root``.
+    """
+    from PIL import Image
+
+    from .clinical_encoders import encode_he_patches, load_he_encoder
+
+    feature_cfg = config["features"]
+    encoder_cfg = feature_cfg["he_extractor"]
+    device = torch.device(str(config.get("runtime", {}).get("device") or ("cuda" if torch.cuda.is_available() else "cpu")))
+    model, transform, dim = load_he_encoder(encoder_cfg, device)
+    virtual_root = _path(feature_cfg["root"], source_path)
+    patch_root = _path(feature_cfg["he_patch_root"], source_path)
+    he_root = _path(feature_cfg["he_root"], source_path)
+    he_root.mkdir(parents=True, exist_ok=True)
+    extension = str(encoder_cfg.get("patch_extension", "png"))
+    slides = []
+    for slide_dir in sorted(p for p in virtual_root.iterdir() if p.is_dir()):
+        ids = json.loads((slide_dir / str(feature_cfg.get("patch_ids_file", "patch_ids.json"))).read_text())
+        patches = [np.asarray(Image.open(patch_root / slide_dir.name / f"{pid}.{extension}").convert("RGB")) for pid in ids]
+        features = encode_he_patches(model, transform, patches, device, int(encoder_cfg.get("batch_size", 128)))
+        torch.save(torch.from_numpy(features), he_root / str(feature_cfg.get("he_file_pattern", "{slide_id}_feats.pt")).format(slide_id=slide_dir.name))
+        (he_root / str(feature_cfg.get("he_patch_ids_pattern", "{slide_id}_patch_id.json")).format(slide_id=slide_dir.name)).write_text(json.dumps(ids))
+        slides.append({"slide_id": slide_dir.name, "n_patches": len(ids), "feature_dim": dim})
+    return {"stage": "extract-he-features", "encoder": encoder_cfg["name"], "slides": slides}
 
 
 def _load_array(path: Path) -> np.ndarray:

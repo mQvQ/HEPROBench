@@ -34,6 +34,7 @@ SCHEMA_VERSION = "heprobench_clinical_v1"
 STAGES = (
     "prepare-outcomes",
     "extract-features",
+    "extract-he-features",
     "align-features",
     "make-splits",
     "train",
@@ -124,7 +125,7 @@ def _expand_stages(config: dict[str, Any], stages: list[str]) -> list[str]:
     for stage in requested:
         normalized = stage.strip().lower()
         if normalized == "all":
-            configured = config.get("pipeline", {}).get("stages", list(STAGES))
+            configured = config.get("pipeline", {}).get("stages", [s for s in STAGES if s != "extract-he-features"])
             if not isinstance(configured, list):
                 raise ValueError("pipeline.stages must be a list")
             output.extend(str(item).lower() for item in configured)
@@ -877,6 +878,10 @@ def run_clinical_pipeline(
             result = prepare_outcomes(config, source_path)
         elif stage == "extract-features":
             result = extract_virtual_features(config, source_path)
+        elif stage == "extract-he-features":
+            from .clinical_features import extract_he_features
+
+            result = extract_he_features(config, source_path)
         elif stage == "align-features":
             result = align_he_features(config, source_path)
         elif stage == "make-splits":

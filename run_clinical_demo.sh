@@ -31,4 +31,15 @@ done
   --stage evaluate \
   --device "$DEVICE"
 
+# Paired bootstrap of the change in C-index against H&E alone (deep models above).
+"$PYTHON_BIN" -m heprobench clinical-analysis \
+  --config configs/demo/clinical_analysis/compare_deep.json
+
+# Interpretable Cox model on cell-level virtual features, with calibration.
+"$PYTHON_BIN" -m heprobench clinical-analysis \
+  --config configs/demo/clinical_analysis/interpretable_cox.json
+
+# Molecular consistency with (synthetic) TCGA-format reference tables.
+"$PYTHON_BIN" -m heprobench molecular --config configs/demo/molecular.json
+
 echo "Clinical demo complete: outputs/clinical_demo"

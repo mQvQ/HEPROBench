@@ -1,0 +1,15 @@
+{
+  "schema_version": "heprobench_clinical_analysis_v1",
+  "stages": ["compare"],
+  "compare": {
+    "predictions": {
+      "HE": "../../../outputs/clinical_demo/he_only/clinical_predictions.csv",
+      "virtual": "../../../outputs/clinical_demo/virtual/clinical_predictions.csv",
+      "HE_virtual": "../../../outputs/clinical_demo/fusion/clinical_predictions.csv"
+    },
+    "baselines": {"HE_virtual": "HE", "virtual": "HE"},
+    "bootstrap": 1000,
+    "seed": 0
+  },
+  "output_dir": "../../../outputs/clinical_demo/compare_deep"
+}
