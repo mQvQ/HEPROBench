@@ -7,7 +7,7 @@ The demo data are six tissue regions of the public CRC-CODEX dataset
 preprocessing: 262 H&E patches of 256 × 256 pixels with 12 normalized CODEX
 channels (92 training, 48 validation and 122 test patches), cell masks, the
 published cell types and cellular neighborhoods, a reference cell table of all
-regions, and one region as registered raw images. The bundle (155 MB) is
+regions, and one region as registered raw images. The bundle (155 MB download, 340 MB unpacked) is
 downloaded from Hugging Face to `data/crc_codex_demo/` when it is missing
 (`python scripts/download_crc_codex_demo.py` does only this step); every file
 is checked against its `SHA256SUMS`.
@@ -23,7 +23,11 @@ image and cell-level metrics. It then runs the
 [biological evaluation](biological_evaluation.md) of the same methods and
 processes the raw region with the [preprocessing pipeline](preprocessing.md);
 `scripts/verify_crc_codex_demo_preprocessing.py` compares the result with the
-values stored in the bundle. A run has succeeded when the script exits with
+values stored in the bundle and prints the differences; it has no pass or fail
+line. With a libvips or libjpeg other than the versions that wrote the bundle,
+the H&E tiles are not byte-identical (`n_identical_files` 0) and differ by a few
+grey levels; the expected differences are listed in
+[preprocessing](preprocessing.md). A run has succeeded when the script exits with
 status 0 and prints `Verification passed: N/N methods` and
 `CRC-CODEX demo complete: outputs/crc_codex_demo`.
 
@@ -59,7 +63,7 @@ outputs/crc_codex_demo/
     checkpoint(s)/                        trained weights (method-specific layout)
     predictions/<name>/
       valid/, test/                       one HDF5 file per region (submission format)
-      test/summary.json                   image metrics, averaged
+      test/summary.json                   image metrics, averaged (`primary_aggregation` holds the values of the benchmark tables)
       test/metrics_tile_channel.csv       image metrics per patch and channel
       test/metrics_slide.csv              per region; also metrics_slide_channel.csv
       test/cell_metrics/                  cell-level Pearson correlation and marker classification
@@ -117,7 +121,13 @@ bash run_all_method_demos.sh --device cpu                   # all ten methods; -
 bash run_evaluation_demo.sh                                 # evaluation of generated predictions
 ```
 
-Results are written to `outputs/demo/` (`verification_summary.json`) and
+HEX needs the MUSK package (`pip install "git+https://github.com/lilab-stanford/MUSK.git"`);
+without it the check reports `Verification failed: 9/10 methods`. HEX takes
+about 10 minutes on a CPU, the other methods seconds to a few minutes; all ten
+write about 5.6 GB to `outputs/demo/` (2.6 GB of it HEX).
+
+Results are written to `outputs/demo/` (`verification_summary.json`; a run with
+`--method` replaces it with the summary of the selected methods) and
 `outputs/full_evaluation_demo/`. The configurations are in `configs/demo/`.
 The end-to-end test runs the same matrix (`HEPROBENCH_RUN_E2E=1 pytest -q
 tests/test_end_to_end_demos.py`; `HEPROBENCH_E2E_DEVICE` selects the device).

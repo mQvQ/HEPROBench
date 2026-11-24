@@ -40,13 +40,16 @@ Linux. For another CUDA version, first install `torch==2.6.0` and
 `torchvision==0.21.0` from the [PyTorch index](https://pytorch.org/get-started/previous-versions/)
 for that version.
 
-`pytest` checks the installation in about a minute and needs no data or GPU.
+The installation takes a few minutes and about 7 GB for the environment, plus
+about 5 GB of package caches. `pytest` checks it in about a minute and needs no
+data or GPU; on a machine with an NVIDIA driver it also checks that PyTorch can
+use the GPU.
 
 ## Quick start
 
 The demo dataset holds six tissue regions of a public colorectal cancer CODEX
-dataset (155 MB). One command downloads it, trains two methods for a few
-minutes, and evaluates them:
+dataset (155 MB download, 340 MB unpacked). One command downloads it, trains
+two methods (about 12 minutes on one RTX 3090), and evaluates them:
 
 ```bash
 bash run_crc_codex_demo.sh --device cuda:0

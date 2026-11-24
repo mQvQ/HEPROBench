@@ -51,7 +51,8 @@ GPU (all values in `docs/end_to_end_demo.md`).
 
 Without a GPU, run the checks that work on CPU: `python -m pytest -q`,
 `bash run_all_method_demos.sh --device cpu` (all ten methods on a synthetic
-fixture in `demo_data/`, one training step each),
+fixture in `demo_data/`, one training step each; HEX needs MUSK and takes about
+10 minutes on a CPU),
 `bash run_evaluation_demo.sh` and `bash run_clinical_demo.sh cpu`. The
 CRC-CODEX demo accepts `--device cpu` but trains for a long time on a CPU.
 
@@ -112,7 +113,8 @@ Success: exit status 0 and the last line `Clinical demo complete: outputs/clinic
   logs contain `fatal: not a git repository` and the usage text of `git diff`.
   This is harmless (the training code records the Git state).
 - Disk: `outputs/crc_codex_demo/` grows to about 7 GB when all ten methods are
-  run (HEX checkpoint 2.6 GB, ROSIE 1.2 GB); the demo bundle takes 340 MB.
+  run (HEX checkpoint 2.6 GB, ROSIE 1.2 GB); the demo bundle takes 340 MB; the
+  CPU check of all ten methods writes about 5.6 GB to `outputs/demo/`.
 - `data/` and `outputs/` are ignored by Git. Never commit data, weights or
   predictions.
 
