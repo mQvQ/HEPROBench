@@ -7,6 +7,24 @@ runnable template is [`examples/new_method/`](../examples/new_method)
 [`tests/test_extending.py`](../tests/test_extending.py) registers it together
 with a toy dataset and runs train → infer → validate → evaluate.
 
+Two scripts automate the steps below:
+
+```bash
+python scripts/scaffold_method.py my_method                # runner, registry entry, configuration
+python scripts/check_method.py --config configs/crc_codex_demo/my_method.json --device cuda:0
+```
+
+`scaffold_method.py` copies the template runner to `methods/my_method/`,
+writes `methods/my_method/registry.json` and an experiment configuration for a
+dataset in the [data format](data_format.md) (default: the CRC-CODEX demo
+bundle in `data/crc_codex_demo/`, written to `configs/crc_codex_demo/my_method.json`).
+The new method runs at once with the template's linear regression, which is
+then replaced by the method's own code. `check_method.py` runs dry runs of
+`train` and `infer`, `validate-data` on every split, `train`, `infer` on the
+validation and test splits, `validate-submission` of both and `evaluate`, and
+writes `<run_dir>/check_method.json` with the status of each step and the
+logs in `<run_dir>/check_logs/`.
+
 ## 1. Implementation and runner
 
 Place the method's code under `methods/<name>/implementation/` (for a method
@@ -21,20 +39,34 @@ python runner.py infer --config <run_dir>/resolved_config.infer.json
 `--dry-run` is appended for `heprobench ... --dry-run`; the runner should then
 print the native command it would run and exit. The resolved configuration is
 the user's experiment JSON after `extends`, CLI overrides and `--set` values;
-relative paths in it refer to the user's file, whose path is stored in
-`_heprobench.source_config`. Environment variables `HEPROBENCH_METHOD`,
+relative paths in it, including those inherited through `extends`, refer to
+the user's file, whose path is stored in `_heprobench.source_config`. The
+command-line options arrive as configuration values: `--device` as
+`runtime.device`, `--split` as `inference.split` (for `infer`), `--batch-size`
+as `train.batch_size` or `inference.batch_size`, `--output-dir` as
+`output.run_dir`. Environment variables `HEPROBENCH_METHOD`,
 `HEPROBENCH_TASK` and `HEPROBENCH_RUN_DIR` are set, and `PYTHONPATH` starts
 with the directory of the `heprobench` package that dispatched the task, so the
 runner can import it without an installation. The runners of the
 benchmarked methods (`methods/<name>/runner.py`) show how a native command line
 is built from the JSON (`methods/runner_utils.py`).
 
+The runner reads the patches listed in the split CSVs of the dataset
+([data format](data_format.md); `heprobench.config.load_dataset_config` and
+`heprobench.schema.load_records` return them as records): RGB H&E images and
+target arrays of shape `[H, W, C]` with `uint8` values, the normalized
+intensities (`255 · log2(1 + min(x, q) / q)`, [preprocessing](preprocessing.md)),
+channels in the order of `channel_names.json`. Training may use the training
+and validation splits; the test split is used only by `infer`.
+
 `infer` must write one HDF5 file per slide and split in the
 [submission format](submission_format.md), e.g.
 `<run_dir>/predictions/{valid,test}/<slide>.h5`, with `uint8` predictions of
-shape `[patches, H, W, channels]` and the dataset's channel names in order
-(`heprobench.io_h5.write_slide_h5`). Validation predictions are needed for the
-cell-level readout, which is trained on validation cells.
+shape `[patches, H, W, channels]` on the scale of the targets, the full patch
+size, and the dataset's channel names in order (`heprobench.io_h5.write_slide_h5`).
+`heprobench infer` is called once per split (`--split valid`, `--split test`);
+a runner that receives no split may write both. Validation predictions are
+needed for the cell-level readout, which is trained on validation cells.
 
 ## 2. Registry entry
 
@@ -98,7 +130,19 @@ python -m heprobench profile --config examples/new_method/experiment.json --outp
 The biological evaluation reads the cell tables written by `evaluate`
 (`cell_metrics/cell_values_test.csv` and `cell_xgb_predictions_test.csv`); add
 the method under `predictions` of the dataset's biology configuration
-([Biological evaluation](biological_evaluation.md)). For the overview score,
+([Biological evaluation](biological_evaluation.md)), or pass it on the command
+line, as here for the demo data:
+
+```bash
+P=../../outputs/crc_codex_demo/my_method/predictions/test/cell_metrics
+python -m heprobench biology --config configs/crc_codex_demo/biology.json --method my_method \
+  --set predictions.my_method.cells=$P/cell_values_test.csv \
+  --set predictions.my_method.readout=$P/cell_xgb_predictions_test.csv \
+  --output-dir outputs/crc_codex_demo/my_method/biology
+```
+
+`--method` restricts the evaluation to the named entries of `predictions`;
+the paths are relative to the biology configuration. For the overview score,
 append the method's metrics to the long results table of `heprobench rank`.
 `heprobench profile` needs measurement scripts in the method directory
 (`measure_params_flops.py`, `measure_infer_region_time.py`, see the benchmarked

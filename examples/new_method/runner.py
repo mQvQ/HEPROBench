@@ -61,7 +61,9 @@ def infer(config_path: Path) -> dict:
     run_dir = _run_dir(config, config_path)
     model = json.loads((run_dir / "model.json").read_text())
     coefficients = np.asarray(model["coefficients"])
-    splits = config.get("inference", {}).get("splits", ["valid", "test"])
+    inference = config.get("inference", {})
+    # `heprobench infer --split <name>` sets inference.split; otherwise all listed splits are written.
+    splits = [inference["split"]] if inference.get("split") else inference.get("splits", ["valid", "test"])
     written = {}
     for split in splits:
         records, channels = _records(config_path, split)

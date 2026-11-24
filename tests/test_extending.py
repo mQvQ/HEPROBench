@@ -45,3 +45,28 @@ def test_toy_dataset_and_method_end_to_end(tmp_path):
     assert pcc["mean_of_marker_means"] > 0.5
     assert classification["n_markers"] == 2  # DAPI is positive in every cell: one class, not scored
     assert classification["mean_auroc"] > 0.7
+
+
+def test_scaffolded_method_passes_the_method_check(tmp_path):
+    toy = tmp_path / "toy"
+    subprocess.run([sys.executable, str(ROOT / "examples" / "new_dataset" / "make_toy_dataset.py"), "--output", str(toy)],
+                   check=True, capture_output=True)
+    config = tmp_path / "configs" / "toy_method.json"
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "scaffold_method.py"), "toy_method",
+                    "--dest", str(tmp_path / "toy_method"), "--config", str(config), "--data-root", str(toy),
+                    "--run-dir", str(tmp_path / "run"), "--device", "cpu"], cwd=ROOT, check=True, capture_output=True)
+    registry = json.loads((tmp_path / "toy_method" / "registry.json").read_text())
+    assert list(registry["methods"]) == ["toy_method"]
+    duplicate = subprocess.run([sys.executable, str(ROOT / "scripts" / "scaffold_method.py"), "rosie",
+                                "--dest", str(tmp_path / "rosie"), "--config", str(tmp_path / "rosie.json"),
+                                "--data-root", str(toy)], cwd=ROOT, capture_output=True, text=True)
+    assert duplicate.returncode != 0 and "already registered" in duplicate.stderr
+
+    check = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_method.py"), "--config", str(config)],
+                           cwd=ROOT, capture_output=True, text=True)
+    assert check.returncode == 0, check.stdout[-2000:]
+    summary = json.loads((tmp_path / "run" / "check_method.json").read_text())
+    assert summary["status"] == "passed"
+    assert {step["step"] for step in summary["steps"]} >= {"train", "infer_valid", "infer_test",
+                                                           "validate_submission_test", "evaluate"}
+    assert summary["cell_pcc_mean"] > 0.5
