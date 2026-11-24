@@ -10,7 +10,6 @@ outputs/*
 # Local raw data and study manifests may belong to controlled cohorts.
 # Demo data are distributed separately and are not committed.
 /data/
-/reviewer_data/
 
 *.egg-info/
 dist/
