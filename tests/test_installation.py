@@ -35,8 +35,8 @@ def test_pyvips_loads_after_torchvision():
         pytest.skip("pyvips or torchvision not installed (requirements-full.txt)")
     result = subprocess.run([sys.executable, "-c", LOAD_ORDER], capture_output=True, text=True)
     assert result.returncode == 0, (
-        "pyvips cannot be used after torchvision in this environment "
-        "(see Installation in README.md):\n" + result.stderr[-2000:]
+        "pyvips does not work in this environment (imported after torchvision, as in "
+        "the method code; see Installation in README.md):\n" + result.stderr[-2000:]
     )
 
 
