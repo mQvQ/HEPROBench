@@ -1,0 +1,75 @@
+{
+  "schema": "gigatime_pretrain_marker_mapping_v1",
+  "cohort": "aml-codex",
+  "selection_policy": "conservative_exact_or_alias_only",
+  "pred_channel_names_file": "../released_weights/GIGATIME.json",
+  "gt_channel_names_file": "../../../../../configs/preprocessing/aml_codex_channels.json",
+  "pairs": [
+    {
+      "gt_name": "DAPI",
+      "gt_idx": 0,
+      "pred_name": "DAPI",
+      "pred_idx": 0
+    },
+    {
+      "gt_name": "CD14",
+      "gt_idx": 24,
+      "pred_name": "CD14 - Cy5",
+      "pred_idx": 4
+    },
+    {
+      "gt_name": "CD4",
+      "gt_idx": 3,
+      "pred_name": "CD4 - Cy5",
+      "pred_idx": 5
+    },
+    {
+      "gt_name": "CD34",
+      "gt_idx": 28,
+      "pred_name": "CD34 - Cy5",
+      "pred_idx": 7
+    },
+    {
+      "gt_name": "CD68",
+      "gt_idx": 9,
+      "pred_name": "CD68_1:100 - TRITC",
+      "pred_idx": 8
+    },
+    {
+      "gt_name": "CD11C",
+      "gt_idx": 18,
+      "pred_name": "CD11c - Cy5",
+      "pred_idx": 10
+    },
+    {
+      "gt_name": "CD138",
+      "gt_idx": 23,
+      "pred_name": "CD138 - TRITC",
+      "pred_idx": 11
+    },
+    {
+      "gt_name": "CD3e",
+      "gt_idx": 37,
+      "pred_name": "CD3_1:1000 - Cy5",
+      "pred_idx": 13
+    },
+    {
+      "gt_name": "CD8",
+      "gt_idx": 16,
+      "pred_name": "CD8 - TRITC",
+      "pred_idx": 14
+    },
+    {
+      "gt_name": "Ki67",
+      "gt_idx": 36,
+      "pred_name": "Ki67_1:150 - TRITC",
+      "pred_idx": 17
+    },
+    {
+      "gt_name": "MastCellTryptase",
+      "gt_idx": 32,
+      "pred_name": "Tryptase - TRITC",
+      "pred_idx": 18
+    }
+  ]
+}

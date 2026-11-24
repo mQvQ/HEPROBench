@@ -1,0 +1,93 @@
+{
+  "schema": "gigatime_pretrain_marker_mapping_v1",
+  "cohort": "crc-codex",
+  "selection_policy": "conservative_exact_or_alias_only",
+  "pred_channel_names_file": "../released_weights/GIGATIME.json",
+  "gt_channel_names_file": "../../../../../configs/preprocessing/crc_codex_channels.json",
+  "pairs": [
+    {
+      "gt_name": "DRAQ5",
+      "gt_idx": 57,
+      "pred_name": "DAPI",
+      "pred_idx": 0
+    },
+    {
+      "gt_name": "PD-1",
+      "gt_idx": 33,
+      "pred_name": "PD-1_1:200 - Cy5",
+      "pred_idx": 3
+    },
+    {
+      "gt_name": "CD4",
+      "gt_idx": 14,
+      "pred_name": "CD4 - Cy5",
+      "pred_idx": 5
+    },
+    {
+      "gt_name": "T-bet",
+      "gt_idx": 8,
+      "pred_name": "T-bet - Cy5",
+      "pred_idx": 6
+    },
+    {
+      "gt_name": "CD34",
+      "gt_idx": 53,
+      "pred_name": "CD34 - Cy5",
+      "pred_idx": 7
+    },
+    {
+      "gt_name": "CD68",
+      "gt_idx": 50,
+      "pred_name": "CD68_1:100 - TRITC",
+      "pred_idx": 8
+    },
+    {
+      "gt_name": "CD11c",
+      "gt_idx": 32,
+      "pred_name": "CD11c - Cy5",
+      "pred_idx": 10
+    },
+    {
+      "gt_name": "CD138",
+      "gt_idx": 55,
+      "pred_name": "CD138 - TRITC",
+      "pred_idx": 11
+    },
+    {
+      "gt_name": "CD20",
+      "gt_idx": 20,
+      "pred_name": "CD20 - TRITC",
+      "pred_idx": 12
+    },
+    {
+      "gt_name": "CD3",
+      "gt_idx": 45,
+      "pred_name": "CD3_1:1000 - Cy5",
+      "pred_idx": 13
+    },
+    {
+      "gt_name": "CD8",
+      "gt_idx": 4,
+      "pred_name": "CD8 - TRITC",
+      "pred_idx": 14
+    },
+    {
+      "gt_name": "PD-L1",
+      "gt_idx": 11,
+      "pred_name": "PD-L1 - Cy5",
+      "pred_idx": 15
+    },
+    {
+      "gt_name": "Cytokeratin",
+      "gt_idx": 25,
+      "pred_name": "CK_1:150 - TRITC",
+      "pred_idx": 16
+    },
+    {
+      "gt_name": "Ki67",
+      "gt_idx": 12,
+      "pred_name": "Ki67_1:150 - TRITC",
+      "pred_idx": 17
+    }
+  ]
+}

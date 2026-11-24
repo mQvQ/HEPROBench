@@ -1,0 +1,21 @@
+{
+  "schema": "gigatime_pretrain_marker_mapping_v1",
+  "cohort": "smu-crc-p2",
+  "selection_policy": "conservative_exact_or_alias_only",
+  "pred_channel_names_file": "../released_weights/GIGATIME.json",
+  "gt_channel_names_file": "../../../../../configs/preprocessing/crc_mihc_p2_channels.json",
+  "pairs": [
+    {
+      "gt_name": "DAPI",
+      "gt_idx": 0,
+      "pred_name": "DAPI",
+      "pred_idx": 0
+    },
+    {
+      "gt_name": "CD68",
+      "gt_idx": 5,
+      "pred_name": "CD68_1:100 - TRITC",
+      "pred_idx": 8
+    }
+  ]
+}

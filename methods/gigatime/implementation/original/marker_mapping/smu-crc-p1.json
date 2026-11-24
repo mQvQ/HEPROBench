@@ -1,0 +1,45 @@
+{
+  "schema": "gigatime_pretrain_marker_mapping_v1",
+  "cohort": "smu-crc-p1",
+  "selection_policy": "conservative_exact_or_alias_only",
+  "pred_channel_names_file": "../released_weights/GIGATIME.json",
+  "gt_channel_names_file": "../../../../../configs/preprocessing/crc_mihc_p1_channels.json",
+  "pairs": [
+    {
+      "gt_name": "DAPI",
+      "gt_idx": 0,
+      "pred_name": "DAPI",
+      "pred_idx": 0
+    },
+    {
+      "gt_name": "CD4",
+      "gt_idx": 3,
+      "pred_name": "CD4 - Cy5",
+      "pred_idx": 5
+    },
+    {
+      "gt_name": "CD20",
+      "gt_idx": 4,
+      "pred_name": "CD20 - TRITC",
+      "pred_idx": 12
+    },
+    {
+      "gt_name": "CD3",
+      "gt_idx": 1,
+      "pred_name": "CD3_1:1000 - Cy5",
+      "pred_idx": 13
+    },
+    {
+      "gt_name": "CD8",
+      "gt_idx": 6,
+      "pred_name": "CD8 - TRITC",
+      "pred_idx": 14
+    },
+    {
+      "gt_name": "PANCK",
+      "gt_idx": 5,
+      "pred_name": "CK_1:150 - TRITC",
+      "pred_idx": 16
+    }
+  ]
+}

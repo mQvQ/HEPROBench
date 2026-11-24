@@ -1,0 +1,33 @@
+{
+  "architecture": "gigatime",
+  "num_classes": 23,
+  "num_features": 32,
+  "global_pool": null,
+  "model_args": {
+    "img_size": 256,
+    "in_chans": 3,
+    "num_classes": 23,
+    "nb_filter": [32, 64, 128, 256, 512],
+    "pool_kernel": 2,
+    "pool_stride": 2,
+    "upsample_mode": "bilinear",
+    "upsample_align_corners": true,
+    "final_kernel_size": 1
+  },
+  "pretrained_cfg": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "num_classes": 23,
+    "pool_size": null,
+    "classifier": "final",
+    "license": "prov-gigatime"
+  }
+}

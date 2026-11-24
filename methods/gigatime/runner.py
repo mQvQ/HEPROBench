@@ -33,6 +33,12 @@ ORIGINAL = HERE / "implementation" / "original"
 def _run_original(config: dict, source: Path, destination: Path, task: str, dry_run: bool) -> int:
     if task == "train":
         task_cfg = native_task(config, "train")
+        if task_cfg.get("zero_shot"):
+            raise SystemExit(
+                "gigatime_original uses the released GigaTIME weights without training; "
+                "run `infer` (set model.checkpoint_path to the released model.pth). "
+                "configs/demo/gigatime_original.json trains a small model on the demo data."
+            )
         values = task_cfg.get("args", {})
         if not isinstance(values, dict):
             raise ValueError("native.train.args must be an object")
@@ -61,6 +67,11 @@ def _run_original(config: dict, source: Path, destination: Path, task: str, dry_
         return emit_or_run(command, cwd=ORIGINAL, dry_run=dry_run)
 
     payload, _ = inference_payload(config, source, method_name="GigaTIME-Original")
+    # The released model predicts its own 23 channels; they are named by
+    # pred_channel_names_file instead of the cohort's channel list.
+    pred_channel_names = payload.pop("pred_channel_names_file", None)
+    if pred_channel_names:
+        payload["channel_names_file"] = pred_channel_names
     model_config = payload.pop("model_config", None)
     if model_config is not None:
         if not isinstance(model_config, dict):

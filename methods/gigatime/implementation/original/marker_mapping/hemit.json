@@ -1,0 +1,27 @@
+{
+  "schema": "gigatime_pretrain_marker_mapping_v1",
+  "cohort": "hemit",
+  "selection_policy": "conservative_exact_or_alias_only",
+  "pred_channel_names_file": "../released_weights/GIGATIME.json",
+  "gt_channel_names_file": "../../../../../configs/preprocessing/hemit_channels.json",
+  "pairs": [
+    {
+      "gt_name": "DAPI",
+      "gt_idx": 0,
+      "pred_name": "DAPI",
+      "pred_idx": 0
+    },
+    {
+      "gt_name": "CD3",
+      "gt_idx": 2,
+      "pred_name": "CD3_1:1000 - Cy5",
+      "pred_idx": 13
+    },
+    {
+      "gt_name": "PanCK",
+      "gt_idx": 1,
+      "pred_name": "CK_1:150 - TRITC",
+      "pred_idx": 16
+    }
+  ]
+}

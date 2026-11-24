@@ -1,0 +1,69 @@
+{
+  "schema": "gigatime_pretrain_marker_mapping_v1",
+  "cohort": "nsclc-imc",
+  "selection_policy": "conservative_exact_or_alias_only",
+  "pred_channel_names_file": "../released_weights/GIGATIME.json",
+  "gt_channel_names_file": "../../../../../configs/preprocessing/nsclc_imc_channels.json",
+  "pairs": [
+    {
+      "gt_name": "DNA1",
+      "gt_idx": 27,
+      "pred_name": "DAPI",
+      "pred_idx": 0
+    },
+    {
+      "gt_name": "CD14",
+      "gt_idx": 2,
+      "pred_name": "CD14 - Cy5",
+      "pred_idx": 4
+    },
+    {
+      "gt_name": "CD4",
+      "gt_idx": 12,
+      "pred_name": "CD4 - Cy5",
+      "pred_idx": 5
+    },
+    {
+      "gt_name": "CD68",
+      "gt_idx": 13,
+      "pred_name": "CD68_1:100 - TRITC",
+      "pred_idx": 8
+    },
+    {
+      "gt_name": "CD16",
+      "gt_idx": 3,
+      "pred_name": "CD16 - Cy5",
+      "pred_idx": 9
+    },
+    {
+      "gt_name": "CD20",
+      "gt_idx": 15,
+      "pred_name": "CD20 - TRITC",
+      "pred_idx": 12
+    },
+    {
+      "gt_name": "CD3",
+      "gt_idx": 24,
+      "pred_name": "CD3_1:1000 - Cy5",
+      "pred_idx": 13
+    },
+    {
+      "gt_name": "CD8a",
+      "gt_idx": 16,
+      "pred_name": "CD8 - TRITC",
+      "pred_idx": 14
+    },
+    {
+      "gt_name": "Pancytokeratin",
+      "gt_idx": 5,
+      "pred_name": "CK_1:150 - TRITC",
+      "pred_idx": 16
+    },
+    {
+      "gt_name": "ki67",
+      "gt_idx": 22,
+      "pred_name": "Ki67_1:150 - TRITC",
+      "pred_idx": 17
+    }
+  ]
+}
