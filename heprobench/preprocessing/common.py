@@ -206,6 +206,9 @@ def read_array(path: Path) -> np.ndarray:
 def channel_last(array: np.ndarray, expected_channels: int | None, axis: str | int = "auto") -> np.ndarray:
     if array.ndim == 2:
         return array[..., None]
+    if array.ndim > 3 and axis == "auto":
+        # multi-dimensional TIFF series (e.g. cycles x channels x Y x X): planes in page order
+        array = array.reshape(-1, *array.shape[-2:])
     if array.ndim != 3:
         raise ValueError(f"Expected a 2D/3D image, received shape {array.shape}")
     if axis != "auto":

@@ -124,6 +124,14 @@ class OperationTests(unittest.TestCase):
         self.assertEqual(out.ravel().tolist(), [0, int(np.log2(1.5) * 255), 255, 255])
         self.assertEqual(ops.log_normalize(x.astype(np.float32), [100.0]).dtype, np.float32)
 
+    def test_channel_last_hyperstack(self) -> None:
+        from heprobench.preprocessing.common import channel_last
+
+        stack = np.arange(6 * 4 * 5, dtype=np.uint16).reshape(3, 2, 4, 5)  # cycles x channels x Y x X
+        out = channel_last(stack, 6)
+        self.assertEqual(out.shape, (4, 5, 6))
+        np.testing.assert_array_equal(out[..., 3], stack[1, 1])
+
     def test_stride_sample(self) -> None:
         x = np.arange(256 * 256 * 2).reshape(256, 256, 2)
         sample = ops.stride_sample(x, 2, 10000)
