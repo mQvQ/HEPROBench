@@ -21,10 +21,11 @@ class Normalization(nn.Module):
         return (img - self.mean) / self.std
 
 class VGG19(BaseModel):
-    def __init__(self, vgg_path=None, device=torch.device("cuda:0")):
+    def __init__(self, vgg_path=None, device=torch.device("cuda:0"), pretrained=True):
         super(VGG19, self).__init__(device)
         try:
-            vgg19 = torchvision.models.vgg19(pretrained=True) 
+            # pretrained=False builds the network with random weights (software demos without a download)
+            vgg19 = torchvision.models.vgg19(pretrained=pretrained) 
         except IOError as e:
             print("Internet connection required for downloading the pre-trained model is not available.")
             vgg19 = torchvision.models.vgg19(pretrained=False)

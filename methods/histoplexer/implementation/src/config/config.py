@@ -16,6 +16,7 @@ class Config:
         self.val_csv: str = config_dict.get("val_csv", None)
         self.test_csv: str = config_dict.get("test_csv", None)
         self.vgg_path: str = config_dict.get("vgg_path", "/path/to/histoplexer/results/models/vgg19_model.pth") # TODO change as needed
+        self.vgg_pretrained: bool = config_dict.get("vgg_pretrained", True)
         self.resume_path: str = config_dict.get("resume_path", None)
 
         # data 

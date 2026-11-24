@@ -17,7 +17,7 @@
   "runtime": {"device": "cpu"},
   "output": {"run_dir": "../../outputs/demo/histoplexer"},
   "native": {
-    "train": {"launcher": {"type": "python"}, "config": {"cohort": "synthetic-demo", "method": "ours_imc01", "markers": ["DAPI", "CD3", "CD20", "PanCK"], "output_nc": 4, "val": false, "use_feat_enc": false, "ddp": {"enabled": false, "world_size": 1, "backend": "gloo"}}},
+    "train": {"launcher": {"type": "python"}, "config": {"cohort": "synthetic-demo", "method": "ours_imc01", "markers": ["DAPI", "CD3", "CD20", "PanCK"], "output_nc": 4, "val": false, "use_feat_enc": true, "vgg_pretrained": false, "ddp": {"enabled": false, "world_size": 1, "backend": "gloo"}}},
     "infer": {"config": {"output_nc": 4}}
   }
 }

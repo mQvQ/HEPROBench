@@ -174,7 +174,8 @@ class HistoplexerTrainer(BaseTrainer):
         if self.config.w_ASP > 0:
             # TODO: add more options for feature encoderss
             # For DDP, VGG19 is not wrapped in DDP but needs to be on the correct device
-            self.E = VGG19(vgg_path=self.config.vgg_path, device=self.device) if self.config.use_feat_enc else None
+            self.E = (VGG19(vgg_path=self.config.vgg_path, device=self.device, pretrained=getattr(self.config, "vgg_pretrained", True))
+                      if self.config.use_feat_enc else None)
             self.F = PatchSampleF(device=self.device)
 
             # Initialize F model with dummy input on correct device
