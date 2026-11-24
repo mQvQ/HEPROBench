@@ -276,7 +276,7 @@ class HEPatchDataset(Dataset):
             arr = np.repeat(arr, 3, axis=2)
 
         arr = self._center_crop(arr, self.input_patch_size)
-        x = torch.from_numpy(arr.astype(np.float32)).permute(2, 0, 1)  # CHW
+        x = torch.from_numpy(arr.astype(np.float32) / 255.0).permute(2, 0, 1)  # CHW
 
         if x.shape[0] != self.input_nc:
             if x.shape[0] < self.input_nc:

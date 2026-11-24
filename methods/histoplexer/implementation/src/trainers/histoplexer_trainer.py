@@ -45,6 +45,8 @@ class HistoplexerTrainer(BaseTrainer):
                 rank=0,
                 world_size=1):
         super(HistoplexerTrainer, self).__init__(args)
+        if self.config.w_ASP > 0 and not self.config.use_feat_enc:
+            raise ValueError("ASP currently requires use_feat_enc=True (frozen VGG with input gradients); non-VGG branch is not validated.")
 
         self.rank = rank
         self.world_size = world_size
@@ -247,6 +249,8 @@ class HistoplexerTrainer(BaseTrainer):
         self._set_requires_grad(self.G, True)
         self._set_requires_grad(self.D, False)
         self.opt_G.zero_grad(set_to_none=True)
+        if self.config.w_ASP > 0:
+            self.opt_F.zero_grad(set_to_none=True)
         
         real_imc = tgt
         fake_imcs = self.G(src, src_feats)
@@ -261,10 +265,20 @@ class HistoplexerTrainer(BaseTrainer):
             real_imc_feats = []
             if self.E:
                 self.E.eval()
-                with torch.no_grad():
-                    for i in range(real_imc.shape[1]):
-                        fake_imc_feats.append(self.E(fake_imcs[-1][:, i:i+1, :, :].repeat(1, 3, 1, 1))) # only calculate ASP loss for high-res output
-                        real_imc_feats.append(self.E(real_imc[:, i:i+1, :, :].repeat(1, 3, 1, 1)))
+                self.E.requires_grad_(False)
+                for i in range(real_imc.shape[1]):
+                    fake_channel = fake_imcs[-1][:, i:i+1, :, :].repeat(1, 3, 1, 1)
+                    real_channel = real_imc[:, i:i+1, :, :].repeat(1, 3, 1, 1)
+                    # Correction of the upstream implementation: upstream computes the
+                    # features of both images inside torch.no_grad(), so the patch-wise
+                    # contrastive (ASP) loss passes no gradient to the generator. Here the
+                    # features of the generated image keep the autograd graph (the frozen
+                    # VGG encoder receives no parameter updates), and only the features of
+                    # the reference image are computed without gradients. The generator,
+                    # the Gaussian pyramid loss and the adversarial losses are unchanged.
+                    fake_imc_feats.append(self.E(fake_channel))
+                    with torch.no_grad():
+                        real_imc_feats.append(self.E(real_channel))
             else:
                 self.G.eval()
                 with torch.no_grad():
@@ -394,6 +408,7 @@ class HistoplexerTrainer(BaseTrainer):
         iterator = tqdm(range(self.latest_step + 1, self.config.total_steps),
                        initial=self.latest_step + 1) if self.rank == 0 else range(self.latest_step + 1, self.config.total_steps)
 
+        step = self.latest_step
         for step in iterator:
             try:
                 batch = next(self.train_loader_iter)
@@ -457,8 +472,10 @@ class HistoplexerTrainer(BaseTrainer):
                 batch_val = next(self.val_loader_iter)
                 self._log_sample(step=step,
                                  src=batch_val["he_patch"].to(self.device),
-                                 tgt=batch_val["he_patch"].to(self.device),
-                                 sample=batch_val["sample"], src_feats=batch_val["fm_features"].to(self.device))
+                                 tgt=batch_val["imc_patch"].to(self.device),
+                                 sample=batch_val["sample"],
+                                 src_feats=(batch_val["fm_features"].to(self.device)
+                                            if "fm_features" in batch_val else None))
 
 
             if (step+1) % self.config.save_interval == 0 and self.rank == 0:
@@ -474,52 +491,57 @@ class HistoplexerTrainer(BaseTrainer):
             self.logger.close() # added
 
     def _log_sample(self, step: int, src: torch.Tensor, tgt: torch.Tensor, sample: str, src_feats: torch.Tensor):
-        self.G.eval() # set G to eval mode
-        log_idx = random.randint(0, len(src) - 1) # only log one sample within the batch
-        with torch.no_grad():
-            imc_curr = self.G(src, src_feats)[-1][log_idx]
-            imc_ema = self.G_ema(src, src_feats)[-1][log_idx]
-            imc_real = tgt[log_idx]
-            he = src[log_idx]
-            sample = sample[log_idx]
-            self.logger.run(
-                func_name="add_image", 
-                tag=f"pred_IMC_G", 
-                img_tensor=self._prepare_imc_for_log(
-                    imc_curr, 
-                    size=(self.config.vis_size, self.config.vis_size),
-                    vmin=self.config.vis_vmin,
-                    vmax=self.config.vis_vmax), 
-                global_step=step
-            )
-            self.logger.run(
-                func_name="add_image", 
-                tag=f"pred_IMC_G_ema", 
-                img_tensor=self._prepare_imc_for_log(
-                    imc_ema, 
-                    size=(self.config.vis_size, self.config.vis_size),
-                    vmin=self.config.vis_vmin,
-                    vmax=self.config.vis_vmax), 
-                global_step=step
-            )
-            self.logger.run(
-                func_name="add_image", 
-                tag=f"real_IMC", 
-                img_tensor=self._prepare_imc_for_log(
-                    imc_real, 
-                    size=(self.config.vis_size, self.config.vis_size),
-                    vmin=self.config.vis_vmin,
-                    vmax=self.config.vis_vmax), 
-                global_step=step
-            )
-            self.logger.run(
-                func_name="add_image", 
-                tag=f"H&E", 
-                img_tensor=self._prepare_he_for_log(he, size=(self.config.vis_size, self.config.vis_size)), 
-                global_step=step
-            )
-        self.G.train() # set G back to train mode
-            
+        g_training, ema_training = self.G.training, self.G_ema.training
+        self.G.eval()
+        self.G_ema.eval()
+        try:
+            log_idx = random.randint(0, len(src) - 1) # only log one sample within the batch
+            with torch.no_grad():
+                imc_curr = self.G(src, src_feats)[-1][log_idx]
+                imc_ema = self.G_ema(src, src_feats)[-1][log_idx]
+                imc_real = tgt[log_idx]
+                he = src[log_idx]
+                sample = sample[log_idx]
+                self.logger.run(
+                    func_name="add_image", 
+                    tag=f"pred_IMC_G", 
+                    img_tensor=self._prepare_imc_for_log(
+                        imc_curr, 
+                        size=(self.config.vis_size, self.config.vis_size),
+                        vmin=self.config.vis_vmin,
+                        vmax=self.config.vis_vmax), 
+                    global_step=step
+                )
+                self.logger.run(
+                    func_name="add_image", 
+                    tag=f"pred_IMC_G_ema", 
+                    img_tensor=self._prepare_imc_for_log(
+                        imc_ema, 
+                        size=(self.config.vis_size, self.config.vis_size),
+                        vmin=self.config.vis_vmin,
+                        vmax=self.config.vis_vmax), 
+                    global_step=step
+                )
+                self.logger.run(
+                    func_name="add_image", 
+                    tag=f"real_IMC", 
+                    img_tensor=self._prepare_imc_for_log(
+                        imc_real, 
+                        size=(self.config.vis_size, self.config.vis_size),
+                        vmin=self.config.vis_vmin,
+                        vmax=self.config.vis_vmax), 
+                    global_step=step
+                )
+                self.logger.run(
+                    func_name="add_image", 
+                    tag=f"H&E", 
+                    img_tensor=self._prepare_he_for_log(he, size=(self.config.vis_size, self.config.vis_size)), 
+                    global_step=step
+                )
+        finally:
+            self.G.train(g_training)
+            self.G_ema.train(ema_training)
+
     def _get_asp_loss(self, real_imc_feats, fake_imc_feats, step):
         total_asp_loss = []
         for feat_k, feat_q in zip(real_imc_feats, fake_imc_feats):
@@ -536,7 +558,9 @@ class HistoplexerTrainer(BaseTrainer):
             total_asp_loss_per_channel /= n_layers
             total_asp_loss.append(total_asp_loss_per_channel)
 
-        total_asp_loss = torch.tensor(total_asp_loss, device=self.device).mean()
+        # Upstream rebuilds this list with torch.tensor(...), which also detaches the
+        # per-channel losses from the graph; torch.stack keeps them differentiable.
+        total_asp_loss = torch.stack(total_asp_loss).mean()
         return total_asp_loss
     
     def _get_r1(self, src, tgt_list, gamma_0, lazy_c):
@@ -592,6 +616,7 @@ class HistoplexerTrainer(BaseTrainer):
         d_state_dict = self.D.module.state_dict() if self.is_ddp else self.D.state_dict()
 
         checkpoint = {
+            'completed_steps': int(step),
             'trans_state_dict': g_state_dict,
             'trans_ema_state_dict': self.G_ema.state_dict(),
             'dis_state_dict': d_state_dict,
@@ -601,6 +626,9 @@ class HistoplexerTrainer(BaseTrainer):
 
         # Optionally add opt_F if w_ASP > 0
         if hasattr(self, 'config') and self.config.w_ASP > 0 and hasattr(self, 'opt_F'):
+            checkpoint['feature_sampler_state_dict'] = (
+                self.F.module.state_dict() if self.is_ddp else self.F.state_dict()
+            )
             checkpoint['opt_F'] = self.opt_F.state_dict()
 
         # Ensure the save directory exists
@@ -629,7 +657,8 @@ class HistoplexerTrainer(BaseTrainer):
 
         if latest_checkpoint: 
             checkpoint_path = os.path.join(folder_path, latest_checkpoint)
-            checkpoint = torch.load(checkpoint_path) # TODO: see of need to add map_location to device 
+            checkpoint = torch.load(checkpoint_path, map_location=self.device)
+            completed_steps = int(checkpoint.get("completed_steps", self.latest_step)) 
 
             # Handle DDP model loading
             g_state_dict = checkpoint['trans_state_dict']
@@ -645,12 +674,20 @@ class HistoplexerTrainer(BaseTrainer):
             self.G_ema.load_state_dict(checkpoint['trans_ema_state_dict']) # changed from 'model_G_ema' to 'trans_ema_state_dict'
             self.opt_G.load_state_dict(checkpoint['trans_optimizer_state_dict']) # changed from 'opt_G' to 'trans_optimizer_state_dict'
             self.opt_D.load_state_dict(checkpoint['dis_optimizer_state_dict']) # changed from 'opt_D' to 'dis_optimizer_state_dict'
-            if 'opt_F' in checkpoint and hasattr(self, 'opt_F'):
+            if hasattr(self, 'opt_F'):
+                if 'feature_sampler_state_dict' not in checkpoint or 'opt_F' not in checkpoint:
+                    raise RuntimeError(
+                        'ASP resume requires both feature_sampler_state_dict and opt_F. '
+                        'This checkpoint cannot faithfully restore the ASP projection network.'
+                    )
+                feature_sampler = self.F.module if self.is_ddp else self.F
+                feature_sampler.load_state_dict(checkpoint['feature_sampler_state_dict'])
                 self.opt_F.load_state_dict(checkpoint['opt_F'])
 
-            print(f"Resumed training from step {self.latest_step}.")
+            self.latest_step = completed_steps - 1  # train() starts at latest_step + 1
+            print(f"Resumed training after {completed_steps} completed steps.")
         else:
-            print("No checkpoint found to resume training.")
+            raise FileNotFoundError(f"No checkpoint found in {folder_path}")
     
     @staticmethod
     def _prepare_imc_for_log(img, size=(256, 256), vmin=None, vmax=None):

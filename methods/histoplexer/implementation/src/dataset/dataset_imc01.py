@@ -130,6 +130,7 @@ class TuProDatasetIMC01(BaseDataset):
             augment_x_offset = 0
             augment_y_offset = 0
 
+        he_patch = he_patch.astype(np.float32) / 255.0
         imc_patch = self._scale_imc(imc_patch)
 
         he_patch = he_patch.transpose((2, 0, 1))
@@ -137,8 +138,9 @@ class TuProDatasetIMC01(BaseDataset):
         he_patch = torch.from_numpy(he_patch.astype(np.float32))
         imc_patch = torch.from_numpy(imc_patch.astype(np.float32))
 
-        he_patch, imc_patch = self.shared_transforms(he_patch, imc_patch, p=self.p_shared)
-        he_patch = self.he_transforms(he_patch, p=[self.p_jitter, self.p_hed, self.p_affine])
+        if self.mode == "train":
+            he_patch, imc_patch = self.shared_transforms(he_patch, imc_patch, p=self.p_shared)
+            he_patch = self.he_transforms(he_patch, p=[self.p_jitter, self.p_hed, self.p_affine])
 
         if he_patch.shape[0] != 3:
             he_patch = torch.from_numpy(he_patch.transpose((2, 0, 1)))

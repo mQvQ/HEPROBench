@@ -93,7 +93,7 @@ class BaseDataset(Dataset):
         print(f"Load {self.mode} target data from: {tgt_folder}...")
         # self.tgt_paths = sorted(make_dataset(tgt_folder, self.mode, self.split))
         self.df_path = self.split.replace('train', self.mode)
-        self.df = pd.read_csv(self.split)
+        self.df = pd.read_csv(self.df_path)
         self.src_paths = self.df['image_path'].tolist()
         self.tgt_paths = self.df['target_path'].tolist()
         self.src_paths = [os.path.join(src_folder, p) for p in self.src_paths]
