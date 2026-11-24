@@ -239,7 +239,7 @@ def main() -> None:
     scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=args.lr_gamma)
 
     criterion_ad = robust_loss_pytorch.adaptive.AdaptiveLossFunction(
-        num_dims=num_outputs, float_dtype=torch.float32, device=local_rank if device.type == "cuda" else "cpu"
+        num_dims=num_outputs, float_dtype=torch.float32, device=device
     )
     optimizer.add_param_group({"params": criterion_ad.parameters(), "lr": args.lr, "name": "criterion_ad"})
 
