@@ -1,0 +1,29 @@
+{
+  "csv_path": "/path/to/crc-codex/{split}_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv",
+  "root_dir": "/path/to/crc-codex",
+  "out_root": "/path/to/predictions/crc-codex",
+  "method_name": "HEX",
+  "split": "test",
+  "checkpoint_path": "/path/to/runs/crc-codex/checkpoints/checkpoint_step_26640.pth",
+  "channel_names_file": "/path/to/channels/crc-codex.json",
+  "batch_size": 32,
+  "stride": 14,
+  "patch_size": 256,
+  "crop_size": 224,
+  "img_size": 384,
+  "musk_img_size": 384,
+  "norm": "imagenet",
+  "pred_scale": 255.0,
+  "compression": "lzf",
+  "gzip_level": 4,
+  "overwrite": false,
+  "max_slides": null,
+  "csv_columns": {
+    "image_path": "image_path",
+    "target_path": "target_path",
+    "slide_name": "slide_name"
+  },
+  "preprocess_backend": "pil",
+  "log_every_patch": 1,
+  "log_every_batch": 0
+}

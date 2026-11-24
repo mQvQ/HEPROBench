@@ -8,7 +8,7 @@
     "csv_path": "../../demo_data/splits/{split}.csv",
     "channel_names_file": "../../demo_data/channel_names.json"
   },
-  "train": {"batch_size": 1, "max_iters": 1, "num_workers": 0, "stage1_iters": 1, "ckpt_interval": 1},
+  "train": {"batch_size": 1, "epochs": 1, "stage1_epochs": 1, "eval_every_epochs": 1, "ckpt_every_epochs": 1, "limit_train_batches": 1, "num_workers": 0},
   "model": {"checkpoint_path": "../../outputs/demo/hex/checkpoints/checkpoint_step_1.pth"},
   "runtime": {"device": "cuda:0"},
   "output": {"run_dir": "../../outputs/demo/hex"},

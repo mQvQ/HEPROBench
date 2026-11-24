@@ -8,7 +8,7 @@ Measure HEX sliding-window inference time for one region (CPU -> GPU -> CPU), ex
 This measures a single synthetic HE region (default 2048x2048) which corresponds to
 64 patches of 256x256 arranged in an 8x8 grid.
 
-The timed path follows `benchmark/methods/HEX/hex/sp_infer.py` logic:
+The timed path follows `infer_eval/infer_official.py` logic:
   - sliding windows over each 256x256 patch (stride S)
   - crop_with_padding from a mosaic (here: the region itself)
   - transform (Resize -> ToTensor -> Normalize)
@@ -36,7 +36,7 @@ _ROOT = Path(__file__).resolve().parents[1]  # benchmark/methods/HEX
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from hex.hex_architecture_fds import CustomModelFDS  # noqa: E402
+from hex.official_model import build_official_model  # noqa: E402
 
 
 def _split_ints(value: str) -> list[int]:
@@ -250,7 +250,9 @@ def main() -> int:
     results: list[dict[str, Any]] = []
     for c in [int(x) for x in args.channels]:
         print(f"[C={c}] build model...")
-        model = CustomModelFDS(visual_output_dim=1024, num_outputs=int(c), musk_img_size=int(musk_img_size)).to(device)
+        if int(musk_img_size) != 384:
+            raise ValueError("The official HEX model uses musk_large_patch16_384 (--musk-img-size 384)")
+        model = build_official_model(int(c)).to(device)
         if args.checkpoint_path:
             state = torch.load(str(args.checkpoint_path), map_location="cpu")
             if not isinstance(state, dict):

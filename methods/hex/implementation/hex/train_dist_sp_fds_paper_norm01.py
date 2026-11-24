@@ -18,8 +18,8 @@ from torchvision import transforms
 
 import robust_loss_pytorch
 
-from hex.fds import FDSConfig
-from hex.hex_architecture_fds import CustomModelFDS
+from hex.official_model import build_official_model
+from hex.official_protocol import init_moments, accumulate_moments, finish_epoch, use_fds
 from hex.utils import CustomDataset, print_network, seed_torch
 
 
@@ -36,9 +36,11 @@ def cleanup() -> None:
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--dataroot", type=str, required=True, help="Root containing *_patch_meta.csv and images/targets")
-    p.add_argument("--train_csv", type=str, default=None, help="Explicit unified train CSV")
-    p.add_argument("--val_csv", type=str, default=None, help="Explicit unified validation CSV")
+    p.add_argument("--train_csv", type=str, default=None, help="Explicit train CSV (default: cohort CSV under --dataroot)")
+    p.add_argument("--val_csv", type=str, default=None, help="Explicit validation CSV (default: cohort CSV under --dataroot)")
     p.add_argument("--save_dir", type=str, required=True, help="Output directory for runs/ and checkpoints/")
+    p.add_argument("--epochs", type=int, default=120)
+    p.add_argument("--stage1_epochs", type=int, default=100)
     p.add_argument("--max_iters", type=int, default=100_000)
     p.add_argument("--eval_interval", type=int, default=10_000)
     p.add_argument("--ckpt_interval", type=int, default=10_000)
@@ -50,7 +52,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--img_size", type=int, default=384)
     p.add_argument("--musk_img_size", type=int, default=384, help="Must match MUSK config, e.g. 256 or 384")
     p.add_argument("--pretrained_ckpt", type=str, default="", help="Optional checkpoint to load (state_dict)")
-    p.add_argument("--no_musk_pretrained", action="store_true", help="Initialize the HEX backbone randomly (demo/smoke tests only)")
+    p.add_argument("--no_musk_pretrained", action="store_true",
+                   help="Initialize the MUSK backbone randomly instead of loading its weights (smoke tests only)")
     p.add_argument("--panel_key", type=str, default="default")
     p.add_argument("--norm", choices=["paper", "imagenet"], default="imagenet")
     p.add_argument("--log_interval", type=int, default=100)
@@ -58,14 +61,14 @@ def parse_args() -> argparse.Namespace:
 
     p.add_argument("--label_scale", type=float, default=255.0, help="Divide targets by this value (default: 255 -> [0,1])")
 
-    p.add_argument("--fds_bins", type=int, default=100)
-    p.add_argument("--fds_label_min", type=float, default=0.0)
-    p.add_argument("--fds_label_max", type=float, default=1.0)
-    p.add_argument("--fds_start_update", type=int, default=0)
-    p.add_argument("--fds_start_apply", type=int, default=10)
-    p.add_argument("--distributed", action="store_true", help="Enable DDP (torchrun). Default is single-GPU.")
+    p.add_argument("--eval_every_epochs", type=int, default=10, help="Validation interval in epochs")
+    p.add_argument("--ckpt_every_epochs", type=int, default=10, help="Checkpoint interval in epochs")
+    p.add_argument("--limit_train_batches", type=int, default=0,
+                   help="Truncate every epoch to this many batches (0: full epoch; smoke tests only)")
     p.add_argument("--device", type=str, default=None, help="Explicit device for a non-DDP run")
-    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--seed", type=int, default=0, help="Seed (DDP adds the global rank)")
+
+    p.add_argument("--distributed", action="store_true", help="Enable DDP (torchrun). Default is single-GPU.")
     return p.parse_args()
 
 
@@ -160,6 +163,7 @@ def main() -> None:
     )
     transform_val = transforms.Compose(
         [
+            transforms.CenterCrop(224),
             transforms.Resize((args.img_size, args.img_size)),
             transforms.ToTensor(),
             normalize,
@@ -200,22 +204,22 @@ def main() -> None:
         pin_memory=True,
     )
 
-    fds_config = FDSConfig(
-        num_bins=args.fds_bins,
-        label_min=args.fds_label_min,
-        label_max=args.fds_label_max,
-        feature_dim=128,
-        start_update=args.fds_start_update,
-        start_apply=args.fds_start_apply,
-    )
+    if len(train_loader) == 0:
+        raise RuntimeError("Empty training loader")
+    steps_per_epoch = len(train_loader)
+    if args.limit_train_batches > 0:
+        steps_per_epoch = min(steps_per_epoch, args.limit_train_batches)
+    args.max_iters = args.epochs * steps_per_epoch
+    args.stage1_iters = args.stage1_epochs * steps_per_epoch
+    args.eval_interval = args.eval_every_epochs * steps_per_epoch
+    args.ckpt_interval = args.ckpt_every_epochs * steps_per_epoch
+    _log("Effective epoch protocol: " + json.dumps(vars(args), sort_keys=True))
+    with open(join(save_dir, "effective_args.json"), "w") as f:
+        json.dump(vars(args), f, indent=2)
 
-    model = CustomModelFDS(
-        visual_output_dim=1024,
-        num_outputs=num_outputs,
-        fds_config=fds_config,
-        musk_img_size=args.musk_img_size,
-        pretrained=not args.no_musk_pretrained,
-    ).to(device)
+    assert args.musk_img_size == 384
+    model = build_official_model(num_outputs, pretrained=not args.no_musk_pretrained).to(device)
+    _log("OFFICIAL_FDS commit=f5224d53f5922aac0b7f4c9d8a83802e9c93cfa9 bins=50 per_marker=True stats_epochs=0..49 smoothing_epochs=10..49")
 
     if args.pretrained_ckpt:
         state_dict = torch.load(args.pretrained_ckpt, map_location="cpu")
@@ -234,7 +238,9 @@ def main() -> None:
     optimizer = torch.optim.Adam(filter(lambda p: p.requires_grad, model.parameters()), lr=args.lr)
     scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=args.lr_gamma)
 
-    criterion_ad = robust_loss_pytorch.adaptive.AdaptiveLossFunction(num_dims=num_outputs, float_dtype=torch.float32, device=device)
+    criterion_ad = robust_loss_pytorch.adaptive.AdaptiveLossFunction(
+        num_dims=num_outputs, float_dtype=torch.float32, device=local_rank if device.type == "cuda" else "cpu"
+    )
     optimizer.add_param_group({"params": criterion_ad.parameters(), "lr": args.lr, "name": "criterion_ad"})
 
     try:
@@ -242,6 +248,11 @@ def main() -> None:
     except Exception:
         scaler = torch.cuda.amp.GradScaler(enabled=(device.type == "cuda"))
 
+    if len(train_loader) == 0 or len(val_loader) == 0:
+        raise RuntimeError("Empty train/validation loader")
+    # fp16 inputs under CUDA autocast; CPU runs stay in fp32.
+    input_dtype = torch.float16 if device.type == "cuda" else torch.float32
+    checked_fds_stages = set()
     global_step = 0
     epoch = 0
     while global_step < args.max_iters:
@@ -256,19 +267,20 @@ def main() -> None:
             _set_trainable(model_for_cfg, stage="stage1")
 
         model.train()
-        model_for_cfg.training_status = True
+        if epoch >= args.stage1_epochs:
+            model_for_cfg.visual.eval()
+        model_for_cfg.training_status = use_fds(epoch)
 
-        moments = model_for_cfg.FDS.init_moments(device=device)
+        moments = init_moments(model_for_cfg, device) if use_fds(epoch) else None
         running_loss = 0.0
         step_in_epoch = 0
 
         for inputs, labels, *_ in train_loader:
-            if global_step >= args.max_iters:
+            if global_step >= args.max_iters or step_in_epoch >= steps_per_epoch:
                 break
 
-            compute_dtype = torch.float16 if device.type == "cuda" else torch.float32
-            inputs = inputs.to(device, non_blocking=True, dtype=compute_dtype)
-            labels = labels.to(device, non_blocking=True, dtype=compute_dtype)
+            inputs = inputs.to(device, non_blocking=True, dtype=input_dtype)
+            labels = labels.to(device, non_blocking=True, dtype=torch.float32)
             if args.label_scale != 1.0:
                 labels = labels / float(args.label_scale)
 
@@ -278,7 +290,20 @@ def main() -> None:
                 outputs, raw_features = model(inputs, labels, epoch)
                 loss = torch.mean(criterion_ad.lossfun(outputs.to(dtype=torch.float32) - labels.to(dtype=torch.float32)))
 
+            if not torch.isfinite(loss):
+                raise FloatingPointError(f"Nonfinite loss at step {global_step}")
             scaler.scale(loss).backward()
+            fds_active = use_fds(epoch) and epoch >= 10
+            stage_key = "stage1" if any(p.requires_grad for p in model_for_cfg.visual.parameters()) else "stage2"
+            if fds_active and stage_key not in checked_fds_stages:
+                heads = list(model_for_cfg.regression_head.parameters())
+                assert all(p.grad is not None for p in heads), "FDS disconnected regression head"
+                assert any(bool((p.grad != 0).any()) for p in heads), "FDS head gradients all zero"
+                if stage_key == "stage1":
+                    vp = [p for p in model_for_cfg.visual.parameters() if p.requires_grad]
+                    assert any(p.grad is not None and bool((p.grad != 0).any()) for p in vp), "FDS disconnected encoder"
+                checked_fds_stages.add(stage_key)
+                _log(f"FDS_GRADIENT_PASS stage={stage_key} step={global_step} epoch={epoch}")
             scaler.step(optimizer)
             scaler.update()
 
@@ -286,15 +311,13 @@ def main() -> None:
             step_in_epoch += 1
             global_step += 1
 
-            moments = model_for_cfg.FDS.accumulate_moments(
-                moments,
-                raw_features.detach().to(dtype=torch.float32),
-                labels.detach().to(dtype=torch.float32),
-            )
+            if moments is not None:
+                accumulate_moments(moments, raw_features, labels)
 
-            if global_step % args.log_interval == 0:
+            if global_step <= 3 or global_step % args.log_interval == 0:
                 lr0 = optimizer.param_groups[0]["lr"]
-                _log(f"step={global_step} epoch={epoch} loss={float(loss.item()):.6f} lr={lr0:.2e}")
+                peak_mib = torch.cuda.max_memory_allocated() / 2**20 if device.type == "cuda" else 0.0
+                _log(f"step={global_step} epoch={epoch} loss={float(loss.item()):.6f} lr={lr0:.2e} peak_gpu_mib={peak_mib:.0f}")
 
             if global_step % args.eval_interval == 0:
                 model.eval()
@@ -305,8 +328,8 @@ def main() -> None:
                 autocast_eval_ctx = torch.autocast(device_type="cuda", dtype=torch.float16) if device.type == "cuda" else nullcontext()
                 with torch.no_grad(), autocast_eval_ctx:
                     for v_inputs, v_labels, *_ in val_loader:
-                        v_inputs = v_inputs.to(device, non_blocking=True, dtype=compute_dtype)
-                        v_labels = v_labels.to(device, non_blocking=True, dtype=compute_dtype)
+                        v_inputs = v_inputs.to(device, non_blocking=True, dtype=input_dtype)
+                        v_labels = v_labels.to(device, non_blocking=True, dtype=torch.float32)
                         if args.label_scale != 1.0:
                             v_labels = v_labels / float(args.label_scale)
                         v_outputs, _ = model(v_inputs, v_labels, epoch)
@@ -335,12 +358,17 @@ def main() -> None:
                     _log(f"eval step={global_step} epoch={epoch} mse_val_avg={overall_mse:.6f}")
 
                 model.train()
-                model_for_cfg.training_status = True
+                if epoch >= args.stage1_epochs:
+                    model_for_cfg.visual.eval()
+                model_for_cfg.training_status = use_fds(epoch)
 
             if global_rank == 0 and global_step % args.ckpt_interval == 0:
                 state = model.module.state_dict() if args.distributed else model.state_dict()
                 ckpt_path = join(checkpoint_dir, f"checkpoint_step_{global_step}.pth")
-                torch.save(state, ckpt_path)
+                if not all(bool(torch.isfinite(v).all()) for v in state.values() if v.is_floating_point()):
+                    raise FloatingPointError("Nonfinite checkpoint parameters")
+                torch.save(state, ckpt_path + ".tmp")
+                os.replace(ckpt_path + ".tmp", ckpt_path)
                 _log(f"saved checkpoint: {ckpt_path}")
 
         avg_loss = torch.tensor(running_loss / max(1, step_in_epoch), device=device, dtype=torch.float32)
@@ -349,18 +377,18 @@ def main() -> None:
             avg_loss = avg_loss / world_size
         _log(f"epoch_end epoch={epoch} step={global_step} loss_avg={float(avg_loss.item()):.6f}")
 
-        if epoch >= model_for_cfg.FDS.start_update:
+        if moments is not None:
             if args.distributed:
                 moments = _all_reduce_moments(moments)
-            model_for_cfg.FDS.update_running_stats_from_moments(*moments, epoch=epoch)
-            model_for_cfg.FDS.update_last_epoch_stats(epoch)
-            _log(f"fds_update epoch={epoch} stats_ready={bool(model_for_cfg.FDS.stats_ready.item())}")
+            finish_epoch(model_for_cfg, moments, epoch)
+            _log(f"official_fds_update epoch={epoch} next_epoch={epoch+1}")
 
         scheduler.step()
         if args.distributed:
             dist.barrier()
         epoch += 1
 
+    _log("TRAINING_COMPLETE")
     if log_f is not None:
         log_f.close()
     cleanup()
@@ -368,3 +396,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

@@ -36,12 +36,11 @@ import torch.nn.functional as F
 from PIL import Image
 from torchvision import transforms
 
-_ROOT = Path(__file__).resolve().parents[1]  # benchmark/methods/HEX
+_ROOT = Path(__file__).resolve().parents[1]  # HEX implementation root (contains hex/)
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from hex.fds import FDSConfig  # noqa: E402
-from hex.hex_architecture_fds import CustomModelFDS  # noqa: E402
+
 
 try:
     import h5py  # type: ignore
@@ -383,33 +382,28 @@ def _strip_module_prefix(state: Dict[str, torch.Tensor]) -> Dict[str, torch.Tens
     return {k[len("module.") :]: v for k, v in state.items()}
 
 
-def _load_model(cfg: Dict[str, Any], *, num_outputs: int, device: torch.device) -> CustomModelFDS:
-    fds_cfg = FDSConfig(
-        num_bins=int(cfg.get("fds_bins", 100)),
-        label_min=float(cfg.get("fds_label_min", 0.0)),
-        label_max=float(cfg.get("fds_label_max", 1.0)),
-        feature_dim=128,
-        start_update=int(cfg.get("fds_start_update", 0)),
-        start_apply=int(cfg.get("fds_start_apply", 10)),
-    )
-    model = CustomModelFDS(
-        visual_output_dim=1024,
-        num_outputs=int(num_outputs),
-        fds_config=fds_cfg,
-        musk_img_size=int(cfg.get("musk_img_size", cfg.get("img_size", 384))),
-        pretrained=not bool(cfg.get("no_musk_pretrained", False)),
-    ).to(device)
-
-    ckpt_path = str(cfg["checkpoint_path"])
-    state = torch.load(ckpt_path, map_location="cpu")
-    if isinstance(state, dict) and "model_state_dict" in state:
-        state = state["model_state_dict"]
-    if not isinstance(state, dict):
-        raise ValueError("checkpoint must be a state_dict or contain model_state_dict")
+def _load_model(cfg: Dict[str, Any], *, num_outputs: int, device: torch.device):
+    import hashlib
+    if cfg.get('training_root'):
+        sys.path.insert(0, str(Path(cfg['training_root'])))
+    from hex.official_model import build_official_model
+    ckpt_path = str(cfg['checkpoint_path'])
+    state = torch.load(ckpt_path, map_location='cpu', weights_only=False)
+    if isinstance(state, dict) and 'model_state_dict' in state: state = state['model_state_dict']
     state = _strip_module_prefix(state)
-    model.load_state_dict(state, strict=False)
+    assert isinstance(state, dict) and state
+    for k, value in state.items():
+        if value.is_floating_point() and not bool(torch.isfinite(value).all()):
+            raise FloatingPointError('Nonfinite checkpoint tensor: '+k)
+    model = build_official_model(int(num_outputs), pretrained=not bool(cfg.get('no_musk_pretrained', False)))
+    model.load_state_dict(state, strict=True)
+    del state
     model.eval()
     model.training_status = False
+    model = model.to(device)
+    cfg['checkpoint_sha256'] = hashlib.sha256(Path(ckpt_path).read_bytes()).hexdigest()
+    cfg['strict_checkpoint_loading'] = True
+    print('[CHECKPOINT] strict=True, FDS bypassed, sha256='+cfg['checkpoint_sha256'], flush=True)
     return model
 
 
@@ -565,7 +559,7 @@ def main() -> None:
                 for fov_idx, (fov_name, fov_records) in enumerate(fov_items):
                     safe_fov = fov_name.replace("/", "_").replace("\\", "_")
                     out_path = os.path.join(slide_dir, f"{safe_fov}.h5")
-                    if os.path.exists(out_path) and not bool(cfg.get("overwrite", False)):
+                    if os.path.exists(out_path) and Path(out_path+".complete.json").exists() and not bool(cfg.get("overwrite", False)):
                         print(f"{prefix}[{fov_idx+1}/{len(fov_items)}] Skip existing: {out_path}")
                         continue
                     _write_h5(
@@ -598,7 +592,7 @@ def main() -> None:
                     )
             else:
                 out_path = os.path.join(out_dir, f"{safe_slide}.h5")
-                if os.path.exists(out_path) and not bool(cfg.get("overwrite", False)):
+                if os.path.exists(out_path) and Path(out_path+".complete.json").exists() and not bool(cfg.get("overwrite", False)):
                     print(f"{prefix} Skip existing: {out_path}")
                     continue
                 _write_h5(
@@ -664,7 +658,7 @@ def _write_h5(
     mosaic, n_rows, n_cols = _build_mosaic(records, patch_size=patch_size)
     mosaic_h, mosaic_w = int(mosaic.shape[0]), int(mosaic.shape[1])
 
-    preprocess_backend = str(cfg.get("preprocess_backend") or ("grid_sample" if device.type == "cuda" else "pil"))
+    preprocess_backend = str(cfg.get("preprocess_backend") or "pil")
     preprocess_backend = preprocess_backend.strip().lower()
     if preprocess_backend not in {"pil", "grid_sample"}:
         raise ValueError("config.preprocess_backend must be one of: pil, grid_sample")
@@ -818,6 +812,8 @@ def _write_h5(
 
             if pred_scale != 1.0:
                 patch_pred *= pred_scale
+            if not np.isfinite(patch_pred).all():
+                raise FloatingPointError('Nonfinite prediction before uint8 conversion')
             patch_u8 = np.clip(np.rint(patch_pred), 0, 255).astype(np.uint8)
             pred_ds[i] = patch_u8
 
@@ -833,6 +829,7 @@ def _write_h5(
                     raise RuntimeError("grid_index sanity check failed")
 
     os.replace(tmp_path, out_path)
+    Path(out_path+'.complete.json').write_text(json.dumps(dict(state='complete', checkpoint_sha256=cfg['checkpoint_sha256'], n_patches=len(records), channels=channel_names, elapsed_seconds=time.perf_counter()-t_slide0)))
     print(f"{prefix} Done: {out_path} (elapsed {time.perf_counter() - t_slide0:.1f}s)")
 
 

@@ -2,13 +2,26 @@
   "schema_version": "heprobench_experiment_v1",
   "method": {"name": "hex"},
   "data": {"root_dir": "../../data/patches", "csv_path": "../../data/patches/{split}_patch_meta.csv", "channel_names_file": "../../data/channel_names.json", "csv_columns": {"image_path": "image_path", "target_path": "target_path", "slide_name": "slide_name"}},
-  "train": {"batch_size": 16, "max_iters": 100000, "eval_interval": 10000, "ckpt_interval": 10000, "stage1_iters": 83333, "lr": 0.00001, "lr_gamma": 0.95, "num_workers": 8, "img_size": 384, "musk_img_size": 384},
-  "model": {"checkpoint_path": "../../checkpoints/hex/checkpoint_step_100000.pth"},
-  "inference": {"split": "test", "batch_size": 64, "num_workers": 0},
+  "train": {"batch_size": 16, "epochs": 120, "stage1_epochs": 100, "eval_every_epochs": 10, "ckpt_every_epochs": 10, "lr": 0.00001, "lr_gamma": 0.95, "num_workers": 2, "img_size": 384, "musk_img_size": 384, "seed": 0},
+  "model": {"checkpoint_path": "../../checkpoints/hex/checkpoint_step_26640.pth"},
+  "inference": {"split": "test", "batch_size": 32, "num_workers": 0},
   "runtime": {"device": "cuda:0"},
   "output": {"run_dir": "../../outputs/hex"},
+  "protocol": {
+    "upstream_model_and_fds": "lilab-stanford/HEX@f5224d53f5922aac0b7f4c9d8a83802e9c93cfa9 hex/utils.py (implementation/hex/official_utils.py)",
+    "fds": {"per_marker": true, "bins": 50, "label_range": [0.0, 1.0], "kernel": "gaussian", "ks": 9, "sigma": 2, "momentum": 0.9, "statistics_epochs": [0, 49], "smoothing_epochs": [10, 49], "validation_and_inference": "bypassed"},
+    "stages": {"stage1": "epochs 0-99: last 4 MUSK encoder layers, final encoder layer norm and both regression heads", "stage2": "epochs 100-119: regression heads only, visual encoder in eval mode"},
+    "optimizer": "Adam lr 1e-5 (adaptive-loss parameters in a separate group, same lr), ExponentialLR gamma 0.95 per epoch",
+    "loss": "mean robust adaptive loss (robust_loss_pytorch AdaptiveLossFunction)",
+    "target": "mean of the central 14x14 pixels of the target array / 255",
+    "input": "256 px H&E patch, CenterCrop 224, resize to 384, ImageNet-Inception normalization",
+    "checkpoint": "final checkpoint (epoch 120; checkpoint_step_<120 x steps_per_epoch>.pth); validation MSE is logged every 10 epochs and not used for selection",
+    "checkpoint_path_note": "checkpoint_step_26640.pth is the final step for CRC-CODEX (222 steps per epoch at batch 16)",
+    "smu_crc_panels": "10 epochs with this protocol followed by budget_train.py (frozen encoder, validation-MSE selection)",
+    "inference": "stride 14 sliding window, 224 px context resized to 384, PIL resize, FDS bypassed, strict checkpoint loading"
+  },
   "native": {
-    "train": {"launcher": {"type": "python"}, "args": {"panel_key": "default", "norm": "imagenet", "label_scale": 255.0, "fds_bins": 100, "fds_start_update": 0, "fds_start_apply": 10, "distributed": false}},
-    "infer": {"config": {"stride": 14, "patch_size": 256, "crop_size": 224, "img_size": 384, "musk_img_size": 384, "norm": "imagenet", "pred_scale": 255.0, "compression": "lzf", "overwrite": false}}
+    "train": {"launcher": {"type": "python"}, "args": {"panel_key": "default", "norm": "imagenet", "label_scale": 255.0, "log_interval": 100, "distributed": false}},
+    "infer": {"config": {"stride": 14, "patch_size": 256, "crop_size": 224, "img_size": 384, "musk_img_size": 384, "norm": "imagenet", "pred_scale": 255.0, "compression": "lzf", "gzip_level": 4, "preprocess_backend": "pil", "log_every_patch": 1, "log_every_batch": 0, "overwrite": false}}
   }
 }

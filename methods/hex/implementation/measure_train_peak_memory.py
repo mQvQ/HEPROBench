@@ -9,8 +9,8 @@ Assumptions (as requested):
   - input fixed RGB: 3 channels
   - sweep output dim C in [3, 7, 17, 28, 60] by default
 
-This approximates one training step from `hex/train_dist_sp_fds_paper.py`:
-  - CustomModelFDS forward
+This approximates one training step from `hex/train_dist_sp_fds_paper_norm01.py`:
+  - official HEX model forward (hex/official_utils.py)
   - robust_loss_pytorch adaptive loss
   - AMP + GradScaler
   - optimizer = Adam(trainable params) + criterion_ad params group
@@ -97,7 +97,7 @@ def _ensure_musk_weights(musk_safetensors: Optional[Path]) -> Path:
 
 
 def _set_trainable(model, stage: str) -> None:
-    # Mirrors the schedule in hex/train_dist_sp_fds_paper.py (stage1/stage2),
+    # Mirrors the schedule in hex/train_dist_sp_fds_paper_norm01.py (stage1/stage2),
     # plus a convenience 'all' mode.
     for p in model.parameters():
         p.requires_grad = False
@@ -154,10 +154,13 @@ def _measure_hex_train_peak(
 ) -> dict[str, Any]:
     import torch
 
-    from hex.hex_architecture_fds import CustomModelFDS
+    from hex.official_model import build_official_model
+    from hex.official_protocol import accumulate_moments, init_moments
 
+    if int(musk_img_size) != 384:
+        raise ValueError("The official HEX model uses musk_large_patch16_384 (--musk-img-size 384)")
     dev = torch.device(device)
-    model = CustomModelFDS(visual_output_dim=1024, num_outputs=c, musk_img_size=musk_img_size).to(dev)
+    model = build_official_model(c).to(dev)
     _set_trainable(model, train_stage)
 
     model.train()
@@ -178,7 +181,7 @@ def _measure_hex_train_peak(
     labels = torch.zeros((1, c), device=dev, dtype=dtype_in)
 
     # FDS moments bookkeeping (small, but keeps parity with training loop).
-    moments = model.FDS.init_moments(device=dev)
+    moments = init_moments(model, dev)
 
     def train_step() -> float:
         nonlocal moments
@@ -194,7 +197,7 @@ def _measure_hex_train_peak(
         else:
             loss.backward()
             optimizer.step()
-        moments = model.FDS.accumulate_moments(
+        accumulate_moments(
             moments,
             raw_features.detach().to(dtype=torch.float32),
             labels.detach().to(dtype=torch.float32),

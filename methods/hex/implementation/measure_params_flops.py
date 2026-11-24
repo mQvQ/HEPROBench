@@ -13,7 +13,7 @@ Important:
 Default setting targets the user request:
   - input_nc=3 (fixed)
   - output_nc=17
-  - img_size=384 (matches HEX sp_infer default)
+  - img_size=384 (matches infer_eval/infer_official.py)
 """
 
 import argparse
@@ -145,11 +145,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     if dev.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but torch.cuda.is_available() is False")
 
-    from hex.hex_architecture_fds import CustomModelFDS
+    from hex.official_model import build_official_model
 
-    model = CustomModelFDS(visual_output_dim=1024, num_outputs=int(args.output_nc), musk_img_size=int(args.musk_img_size)).to(
-        dev
-    )
+    if int(args.musk_img_size) != 384:
+        raise ValueError("The official HEX model uses musk_large_patch16_384 (--musk-img-size 384)")
+    model = build_official_model(int(args.output_nc)).to(dev)
     model.eval()
     model.training_status = False
 

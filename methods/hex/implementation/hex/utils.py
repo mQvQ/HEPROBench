@@ -1,5 +1,6 @@
 
 import os
+import json, hashlib
 import random
 import torch
 import torch.nn as nn
@@ -74,6 +75,23 @@ class CustomDataset(Dataset):
 
         
         self.transform = transform
+        # Targets are the mean of the central 14x14 pixels of each target array.
+        # With HEX_LABEL_CACHE set (see cache_labels.py) they are read from the
+        # precomputed cache, whose CSV hash is checked here; otherwise they are
+        # computed from the target arrays in __getitem__ (same values).
+        self.cached_targets = None
+        cache_dir = os.environ.get("HEX_LABEL_CACHE")
+        if cache_dir:
+            manifest = json.load(open(os.path.join(cache_dir, "manifest.json")))
+            entry = manifest[phase]
+            if csv_path:
+                csv_file = csv_path
+            else:
+                suffix = "_" + panel_key if panel_key in ["panel-1", "panel-2"] else ""
+                csv_file = os.path.join(dataroot, phase + "_filter_dapi_std_11_inv_red_nmi_003_patch_meta" + suffix + ".csv")
+            assert hashlib.sha256(open(csv_file, "rb").read()).hexdigest() == entry["csv_sha256"]
+            self.cached_targets = np.load(os.path.join(cache_dir, phase + ".npy"))
+            assert len(self.cached_targets) == len(self.df)
 
     def __len__(self):
         return len(self.df)
@@ -90,13 +108,12 @@ class CustomDataset(Dataset):
         if self.transform:
             he_img = self.transform(he_img)
 
-        if_img = np.load(if_path)
-        # crop 14*14 ceter region and calc average value from if_img
-        if_width, if_height = if_img.shape[0], if_img.shape[1]
-        x = if_width // 2
-        y = if_height // 2
-        if_patch = if_img[x-7:x+7, y-7:y+7, :]
-        exp_value = np.mean(if_patch, axis=(0, 1))
+        if self.cached_targets is not None:
+            exp_value = self.cached_targets[idx]
+        else:
+            if_img = np.load(if_path)
+            x, y = if_img.shape[0] // 2, if_img.shape[1] // 2
+            exp_value = np.mean(if_img[x-7:x+7, y-7:y+7, :], axis=(0, 1))
 
         return he_img, exp_value, he_path, if_path
 

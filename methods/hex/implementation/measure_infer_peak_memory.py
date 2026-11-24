@@ -8,7 +8,7 @@ Measure HEX inference peak CUDA memory (batch_size=1) across output dimensions C
 Assumptions (as requested):
   - input is fixed RGB: 3 channels
   - sweep output dimension C in [3, 7, 17, 28, 60] by default
-  - dummy input size defaults to 384x384 (matches sp_infer default)
+  - dummy input size defaults to 384x384 (matches infer_eval/infer_official.py)
 
 Important:
   HEX's MUSK backbone may try to download weights if not cached.
@@ -104,10 +104,12 @@ def _measure_hex_infer_peak(
 ) -> dict[str, Any]:
     import torch
 
-    from hex.hex_architecture_fds import CustomModelFDS
+    from hex.official_model import build_official_model
 
+    if int(musk_img_size) != 384:
+        raise ValueError("The official HEX model uses musk_large_patch16_384 (--musk-img-size 384)")
     dev = torch.device(device)
-    model = CustomModelFDS(visual_output_dim=1024, num_outputs=c, musk_img_size=musk_img_size).to(dev)
+    model = build_official_model(c).to(dev)
     model.eval()
     model.training_status = False
 
