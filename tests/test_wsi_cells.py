@@ -87,16 +87,16 @@ class WsiTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             out = Path(temporary)
             slide = FakeSlide(_slide_image(), (0.5, 0.5))
-            record = wsi.extract_slide(slide, "TCGA-AA-0001-01Z-00-DX1", out, {"n_patches": 10})
+            record = wsi.extract_slide(slide, "TCGA-XX-0001-01Z-00-DX1", out, {"n_patches": 10})
             self.assertEqual(record["state"], "complete")
             self.assertEqual(record["tissue_cells"], 6 * 4)  # 128 um cells = 256 px; tissue in the left 4 of 8 columns
             self.assertEqual(record["n_patches"], 10)
-            self.assertEqual(record["patient"], "TCGA-AA-0001")
-            manifest = json.loads((out / "TCGA-AA-0001-01Z-00-DX1" / "manifest.json").read_text())
+            self.assertEqual(record["patient"], "TCGA-XX-0001")
+            manifest = json.loads((out / "TCGA-XX-0001-01Z-00-DX1" / "manifest.json").read_text())
             first = manifest["patches"][0]
             self.assertLess(int(first["patch_id"].split("_")[1]), 4)
             self.assertEqual((first["read_width"], first["level"]), (256, 0))
-            image = Image.open(out / "TCGA-AA-0001-01Z-00-DX1" / first["filename"])
+            image = Image.open(out / "TCGA-XX-0001-01Z-00-DX1" / first["filename"])
             self.assertEqual((image.size, image.format), ((256, 256), "JPEG"))
             centres = [{"patch_id": "a", "center_x": 300.0, "center_y": 300.0},
                        {"patch_id": "edge", "center_x": 10.0, "center_y": 10.0}]
@@ -163,7 +163,7 @@ class CellFeatureTests(unittest.TestCase):
         grid = np.asarray([[5, 30, 100]], np.float32)
         gates = {("cell", "CD3"): {"eligible": True, "virtual_quantile_cutoff": 50.0},
                  ("cell", "PANCK"): {"eligible": False, "virtual_quantile_cutoff": None}}
-        row = cc.slide_feature_row(slide="TCGA-AA-0001-01Z", patient="TCGA-AA-0001", channels=channels, cells=cells,
+        row = cc.slide_feature_row(slide="TCGA-XX-0001-01Z", patient="TCGA-XX-0001", channels=channels, cells=cells,
                                    grid=grid, hist=None, n_patches=4, n_cells_detected=9, tissue_pixels=100,
                                    tissue_area_mm2=0.5, mpp_x=0.5, mpp_y=0.5, gates=gates)
         for key in ("patient", "slide", "cell__mean__CD3", "cell__positive_fraction__CD3", "grid__mean__CD3",
@@ -209,7 +209,7 @@ class CellFeatureTests(unittest.TestCase):
         rgb, nuclei = _patch_fixture()
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            slide = "TCGA-AA-0001-01Z-00-DX1"
+            slide = "TCGA-XX-0001-01Z-00-DX1"
             (root / "patches" / slide).mkdir(parents=True)
             (root / "labels" / slide).mkdir(parents=True)
             records = []
@@ -240,7 +240,7 @@ class CellFeatureTests(unittest.TestCase):
             with open(result["tables"]["m"], encoding="utf-8", newline="") as handle:
                 row = next(csv.DictReader(handle))
             self.assertEqual((row["slide"], row["patient"], row["n_patches"], row["n_cells_detected"]),
-                             (slide, "TCGA-AA-0001", "2", "128"))
+                             (slide, "TCGA-XX-0001", "2", "128"))
             self.assertAlmostEqual(float(row["cell__mean__CD3"]), 90.0, places=4)
             self.assertAlmostEqual(float(row["cell__positive_fraction__CD3"]), 0.5)
             self.assertAlmostEqual(float(row["grid__mean__CD3"]), 90.0, places=4)
