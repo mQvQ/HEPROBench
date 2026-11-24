@@ -88,30 +88,80 @@ def _evaluation_settings(config_path: str | Path) -> dict[str, Any]:
 
 
 def _balanced_patch_indices(items: list[dict[str, Any]], sample_size: int, seed: int) -> list[int]:
-    """Deterministically sample patches while giving each slide comparable representation."""
+    """Slide-balanced patch sample for LPIPS/DISTS.
+
+    Slides are shuffled, up to ceil(sample_size / n_slides) shuffled patches are
+    taken per slide, and the remainder is filled from the shuffled leftovers
+    (``random.Random(seed)``). All patches are used when there are at most
+    ``sample_size``.
+    """
+    import random
 
     if sample_size <= 0 or sample_size >= len(items):
         return list(range(len(items)))
-    rng = np.random.default_rng(seed)
-    by_slide: dict[str, list[int]] = defaultdict(list)
+    rng = random.Random(seed)
+    by_slide: dict[str, list[int]] = {}
     for index, item in enumerate(items):
-        by_slide[str(item["slide_name"])].append(index)
-    for indices in by_slide.values():
+        by_slide.setdefault(str(item["slide_name"]), []).append(index)
+    slides = list(by_slide)
+    rng.shuffle(slides)
+    quota = max(1, int(math.ceil(sample_size / max(1, len(slides)))))
+    picked: list[int] = []
+    leftovers: list[int] = []
+    for slide in slides:
+        indices = list(by_slide[slide])
         rng.shuffle(indices)
-    selected: list[int] = []
-    slides = sorted(by_slide)
-    while len(selected) < sample_size:
-        progressed = False
-        for slide_name in slides:
-            indices = by_slide[slide_name]
-            if indices:
-                selected.append(indices.pop())
-                progressed = True
-                if len(selected) == sample_size:
-                    break
-        if not progressed:
-            break
-    return sorted(selected)
+        take = min(quota, len(indices))
+        picked.extend(indices[:take])
+        leftovers.extend(indices[take:])
+        if len(picked) >= sample_size:
+            return sorted(picked[:sample_size])
+    rng.shuffle(leftovers)
+    picked.extend(leftovers[: sample_size - len(picked)])
+    return sorted(picked[:sample_size])
+
+
+def benchmark_summary(rows: list[dict[str, Any]], metrics: list[str]) -> dict[str, Any]:
+    """Image metrics as reported in the benchmark tables.
+
+    SSIM, PSNR, RMSE, LPIPS and DISTS: mean over channels within each patch,
+    then mean over patches (PSNR averages the finite channel values of a patch
+    and counts a patch without finite values as 100 dB; LPIPS and DISTS use the
+    sampled patches). Pixel PCC: per marker and patch, averaged over patches
+    and markers within a slide and then over slides.
+    """
+    by_patch: dict[tuple[Any, Any, Any], list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        by_patch[(row["slide_name"], row["row"], row["col"])].append(row)
+
+    def finite(values):
+        arr = np.asarray([float(v) for v in values if v not in (None, "")], dtype=np.float64)
+        return arr[np.isfinite(arr)]
+
+    out: dict[str, Any] = {}
+    for metric in ("ssim", "rmse", "psnr", "lpips", "dists"):
+        if metric not in metrics:
+            continue
+        patch_means = []
+        for patch_rows in by_patch.values():
+            values = finite(r.get(metric) for r in patch_rows)
+            if metric == "psnr":
+                patch_means.append(float(values.mean()) if len(values) else 100.0)
+            elif len(values):
+                patch_means.append(float(values.mean()))
+        out[metric] = float(np.mean(patch_means)) if patch_means else float("nan")
+        out[f"n_patches_{metric}"] = len(patch_means)
+    if "pearson" in metrics:
+        slides: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+        for row in rows:
+            slides[row["slide_name"]][row["channel"]].append(row["pearson"])
+        slide_values = []
+        for channels in slides.values():
+            channel_means = [float(v.mean()) for v in (finite(x) for x in channels.values()) if len(v)]
+            if channel_means:
+                slide_values.append(float(np.mean(channel_means)))
+        out["pixel_pcc"] = float(np.mean(slide_values)) if slide_values else float("nan")
+    return out
 
 
 def _json_safe(value: Any) -> Any:
@@ -275,7 +325,8 @@ def evaluate(
     summary: dict[str, Any] = {
         # Keep the historical top-level fields backward compatible.
         **tile_weighted,
-        "primary_aggregation": "slide_macro",
+        "benchmark": benchmark_summary(rows, metrics),
+        "primary_aggregation": "benchmark",
         "slide_macro": slide_macro,
         "tile_weighted": tile_weighted,
         "n_tile_channel_rows": len(rows),

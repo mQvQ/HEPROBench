@@ -56,7 +56,8 @@ class EvaluationTests(unittest.TestCase):
                 efficiency_json=efficiency_path,
             )
             result_dir = pred_root / "test"
-            self.assertEqual(summary["primary_aggregation"], "slide_macro")
+            self.assertEqual(summary["primary_aggregation"], "benchmark")
+            self.assertEqual(set(summary["benchmark"]) & {"ssim", "rmse", "psnr", "pixel_pcc"}, {"ssim", "rmse", "psnr", "pixel_pcc"})
             self.assertEqual(summary["n_slides"], 1)
             self.assertIn("rmse", summary["image_metrics"])
             self.assertNotIn("lpips", summary["image_metrics"])
