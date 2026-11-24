@@ -125,7 +125,7 @@ def _commands(
     if method == "gigatime_original":
         script = REPO_ROOT / "methods" / "gigatime" / "implementation" / "original" / "measure_efficiency.py"
         shared = [
-            "--device", device, "--img-size", "556", "--output-nc", str(channels),
+            "--device", device, "--img-size", str(patch_size), "--output-nc", str(channels),
             "--precision", precision, "--warmup", str(warmup),
         ]
         params = [sys.executable, str(script), "--mode", "params", *shared, "--out-csv", str(params_csv)]
