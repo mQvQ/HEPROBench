@@ -58,9 +58,14 @@ def main() -> int:
         for native_key, shared_key in mappings.items():
             set_from(values, native_key, train.get(shared_key))
         set_from(values, "gpu_ids", gpu_index(object_at(config, "runtime").get("device")))
+        launcher = task_cfg.get("launcher") or {}
+        distributed = isinstance(launcher, dict) and str(launcher.get("type", "python")).lower() == "torchrun"
+        if distributed and launcher.get("master_port"):
+            # train_ddp.py initializes the process group on --ddp_master_port.
+            set_default(values, "ddp_master_port", launcher["master_port"])
         values = resolve_known_paths(values, source)
         command = training_command(
-            IMPLEMENTATION / "train.py",
+            IMPLEMENTATION / ("train_ddp.py" if distributed else "train.py"),
             cli_args(values, task_cfg.get("extra_args", [])),
             config,
             task_cfg,

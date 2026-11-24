@@ -127,6 +127,8 @@ class CUTModel(BaseModel):
         if self.opt.netF == 'mlp_sample':
             self.optimizer_F.zero_grad()
         self.loss_G = self.compute_G_loss()
+        # G's backward: netG is called multiple times in one iteration (forward + calculate_NCE_loss)
+        # _set_static_graph() allows this pattern by telling DDP the graph structure is fixed
         self.loss_G.backward()
         self.optimizer_G.step()
         if self.opt.netF == 'mlp_sample':
@@ -145,16 +147,31 @@ class CUTModel(BaseModel):
 
     def forward(self):
         """Run forward pass; called by both functions <optimize_parameters> and <test>."""
-        self.real = torch.cat((self.real_A, self.real_B), dim=0) if self.opt.nce_idt and self.opt.isTrain else self.real_A
-        if self.opt.flip_equivariance:
-            self.flipped_for_equivariance = self.opt.isTrain and (np.random.random() < 0.5)
-            if self.flipped_for_equivariance:
+        # self.real = torch.cat((self.real_A, self.real_B), dim=0) if self.opt.nce_idt and self.opt.isTrain else self.real_A
+        
+        if self.opt.nce_idt and self.opt.isTrain:
+            if self.opt.flip_equivariance and self.opt.isTrain and (np.random.random() < 0.5):
+                self.real_A_flip = torch.flip(self.real_A, [3])
+                self.real_B_flip = torch.flip(self.real_B, [3])
+                self.fake_B = self.netG(self.real_A_flip)
+                self.fake_A = self.netG(self.real_B_flip)
+                if self.opt.nce_idt:
+                    self.idt_B = self.netG(self.real_B_flip)
+            else:
+                self.fake_B = self.netG(self.real_A)
+                self.fake_A = self.netG(self.real_B)
+                if self.opt.nce_idt:
+                    self.idt_B = self.netG(self.real_B)
+            
+        else:
+            self.real = self.real_A
+            if self.opt.flip_equivariance and self.opt.isTrain and (np.random.random() < 0.5):
                 self.real = torch.flip(self.real, [3])
 
-        self.fake = self.netG(self.real)
-        self.fake_B = self.fake[:self.real_A.size(0)]
-        if self.opt.nce_idt:
-            self.idt_B = self.fake[self.real_A.size(0):]
+            self.fake = self.netG(self.real)
+            self.fake_B = self.fake[:self.real_A.size(0)]
+            if self.opt.nce_idt:
+                self.idt_B = self.fake[self.real_A.size(0):]
     
     def infer(self): # AtoB
         """Make models eval mode during test time"""

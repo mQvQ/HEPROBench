@@ -1,5 +1,7 @@
 import os
 import torch
+import torch.distributed as dist
+from torch.nn.parallel import DistributedDataParallel as DDP
 from collections import OrderedDict
 from abc import ABC, abstractmethod
 from . import networks
@@ -149,6 +151,40 @@ class BaseModel(ABC):
                 net = getattr(self, 'net' + name)
                 setattr(self, 'net' + name, torch.nn.DataParallel(net, self.opt.gpu_ids))
 
+    def parallelize_ddp(self, rank, world_size):
+        """Wrap models with DistributedDataParallel for DDP training.
+        
+        Parameters:
+            rank (int) -- current process rank
+            world_size (int) -- total number of processes
+        """
+        for name in self.model_names:
+            if isinstance(name, str):
+                net = getattr(self, 'net' + name)
+                # Get local rank from environment or use rank
+                local_rank = int(os.environ.get('LOCAL_RANK', rank))
+                # Move model to the correct device before wrapping
+                # Check if model is on CUDA and on the correct device
+                if next(net.parameters()).is_cuda:
+                    current_device = next(net.parameters()).device
+                    if current_device.index != local_rank:
+                        net = net.cuda(local_rank)
+                else:
+                    net = net.cuda(local_rank)
+                # Wrap with DDP
+                # CRITICAL: find_unused_parameters=False because all parameters participate in backward pass
+                # Using find_unused_parameters=True with _set_static_graph() causes conflict:
+                # static graph requires unused parameter set to remain constant, but find_unused_parameters
+                # allows it to change, leading to collective operation mismatch and NCCL timeout
+                # Set broadcast_buffers=False to avoid inplace buffer synchronization issues
+                # This is safe for InstanceNorm (which has no buffers) and fixed buffers (filters, labels)
+                ddp_net = DDP(net, device_ids=[local_rank], find_unused_parameters=False, broadcast_buffers=False)
+                # Set static graph to allow multiple forward passes of the same network in one iteration
+                # This is needed for CUT model where netG is called multiple times (forward + calculate_NCE_loss)
+                # Static graph is safe here because all parameters are always used (find_unused_parameters=False)
+                ddp_net._set_static_graph()
+                setattr(self, 'net' + name, ddp_net)
+
     def data_dependent_initialize(self, data):
         pass
 
@@ -241,11 +277,17 @@ class BaseModel(ABC):
                 save_path = os.path.join(self.save_dir, save_filename)
                 net = getattr(self, 'net' + name)
 
-                if len(self.gpu_ids) > 0 and torch.cuda.is_available():
-                    module = net.module if isinstance(net, torch.nn.DataParallel) else net
-                    torch.save(module.cpu().state_dict(), save_path)
-                    module.cuda(self.gpu_ids[0])
-                    if isinstance(net, torch.nn.DataParallel):
+                # CRITICAL: In DDP mode, avoid moving model to CPU as it can cause collective operation mismatch
+                # Instead, save the state_dict directly from the DDP-wrapped model's module
+                # This is safe because state_dict() creates a copy and doesn't affect the model
+                if isinstance(net, torch.nn.parallel.DistributedDataParallel):
+                    # DDP-wrapped model: save module's state_dict directly
+                    torch.save(net.module.state_dict(), save_path)
+                elif len(self.gpu_ids) > 0 and torch.cuda.is_available():
+                    # Non-DDP model: use original logic but with no_grad to avoid affecting training
+                    with torch.no_grad():
+                        state_dict = net.cpu().state_dict()
+                        torch.save(state_dict, save_path)
                         net.cuda(self.gpu_ids[0])
                 else:
                     torch.save(net.cpu().state_dict(), save_path)
@@ -289,7 +331,7 @@ class BaseModel(ABC):
                 if hasattr(state_dict, '_metadata'):
                     del state_dict._metadata
 
-                # Older checkpoints were sometimes saved from wrapped modules.
+                # Checkpoints saved from a DataParallel-wrapped module carry a 'module.' prefix.
                 if any(key.startswith('module.') for key in state_dict.keys()):
                     state_dict = OrderedDict(
                         (key[7:] if key.startswith('module.') else key, value)
