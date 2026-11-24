@@ -37,7 +37,7 @@ on HOECHST2; Mesmer on raw DRAQ5 and Na-K-ATPase with `image_mpp=0.69`.
 ## Demo region from raw images
 
 The demo bundle in `data/crc_codex_demo` contains the raw inputs of one region
-and the benchmark values to compare with
+and the values to compare with
 ([preprocessing.md, CRC-CODEX demo](preprocessing.md#crc-codex-demo-from-raw-images)):
 
 ```bash

@@ -61,18 +61,20 @@ and are intended only for software verification.
 
 In the CRC-CODEX demo bundle, continuous values are the cell means of the
 normalized CODEX channels over the Mesmer whole-cell masks, and the binary
-labels are the positivity labels of the benchmark (two-component Gaussian
-mixture per marker, posterior of the high component > 0.5;
+labels are the positivity labels of the preprocessing `gate` stage
+(two-component Gaussian mixture per marker fitted on the cells of all
+CRC-CODEX cores, posterior of the high component > 0.5;
 `gating_valid_markers.json` lists the markers that pass the label quality
-control). The cell table also has the centroid (`x`, `y`), the TMA (`tma`) and
+control). The cell table also has the centroid (`x`, `y`: row and column in
+pixels of the core), the TMA (`tma`) and
 the published cell type and cellular neighborhood of each matched cell
 (`cell_type`, `neighborhood`), which the [biological evaluation](biological_evaluation.md)
 uses. `reference_cells.csv.gz` holds the measured lineage-marker intensities
 and published labels of all CRC-CODEX cells for the cell-type classifier.
 
 `channel_stats.json` holds the training-set mean and SD of each normalized
-channel and of the H&E RGB values, used by methods for input normalization and
-loss weights.
+channel and of the H&E RGB values (written by the preprocessing `patch-qc`
+stage), used by methods for input normalization and loss weights.
 
 `channel_names.json` is a JSON list such as:
 

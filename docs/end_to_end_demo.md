@@ -35,8 +35,15 @@ remain as aliases.)
 
 ## CRC-CODEX regions
 
-Place the demo bundle in `data/crc_codex_demo/` (or set
-`HEPROBENCH_CRC_CODEX_DEMO`) and run
+Unpack the demo bundle so that its directory is `data/crc_codex_demo/`:
+
+```bash
+mkdir -p data
+tar -xzf heprobench_crc_codex_demo_v2.tar.gz -C data
+mv data/heprobench_crc_codex_demo_v2 data/crc_codex_demo
+```
+
+and run
 
 ```bash
 bash run_crc_codex_demo.sh --device cuda:0                     # Pix2Pix and Miphei-ViT
@@ -48,9 +55,9 @@ evaluates the selected methods, runs the [biological evaluation](biological_eval
 on their predicted test cells (`configs/crc_codex_demo/biology.json`), and
 processes the raw region with `configs/crc_codex_demo/preprocessing.json`;
 `scripts/verify_crc_codex_demo_preprocessing.py` then compares the produced
-normalized tiles, patch QC values and cell means with the benchmark values
-stored in the bundle. The bundle is built from the benchmark data by
-`scripts/prepare_crc_codex_demo.py`.
+normalized tiles, patch QC values, H&E tiles and cell means with the values
+stored in the bundle. The bundle is built by `scripts/prepare_crc_codex_demo.py`
+from the output of the repository preprocessing on all CRC-CODEX cores.
 
 ## Environment
 

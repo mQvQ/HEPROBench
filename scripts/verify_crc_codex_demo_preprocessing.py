@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the preprocessing of the CRC-CODEX demo region with the benchmark values in the bundle.
+"""Compare the preprocessing of the CRC-CODEX demo region with the values stored in the bundle.
 
 Run the preprocessing first:
 
@@ -11,13 +11,14 @@ then:
     python scripts/verify_crc_codex_demo_preprocessing.py --bundle <bundle> \
         --output outputs/crc_codex_demo/preprocessing
 
-Compared quantities (benchmark values from the bundle):
+Compared quantities:
 
 * normalized tiles: the produced ``patches/target_norm`` tiles against ``<bundle>/targets`` on the
-  channels present in both (the bundle holds the tiles that passed the benchmark patch QC);
-* patch QC: ``nuclear_std``, ``robust_nmi`` and ``nmi`` against ``raw/reference_patch_qc.csv``
-  (``DAPI_std``, ``robust_nmi_value``, ``nmi_value``) and the pass/fail decision of every tile;
-* H&E tiles: the produced tiles against ``<bundle>/images`` (decoded pixels);
+  channels present in both (the bundle holds the tiles that pass the patch QC);
+* patch QC: ``nuclear_std``, ``robust_nmi`` and ``nmi`` against ``raw/reference_patch_qc.csv`` and the
+  pass/fail decision of every tile;
+* H&E tiles: the produced tiles against ``<bundle>/images`` (file bytes and decoded pixels; the JPEG
+  bytes depend on the libvips and libjpeg versions);
 * cell means: the produced cell table against ``<bundle>/cell_annotations.csv`` by cell ID, on the
   shared channels (bundle values are stored with 5 significant digits). Cell IDs only correspond
   when the masks were taken from ``<bundle>/masks``.
@@ -77,31 +78,34 @@ def main() -> int:
     report["normalized_tiles"] = {"n_tiles": n_tiles, "max_abs_difference": tile_diff, "n_values_different": n_values_differ}
 
     # patch QC
-    reference_qc = {_tile_key(r["image_path"]): r for r in _read_csv(bundle / "raw" / "reference_patch_qc.csv")}
+    reference_qc = {(int(r["fov_row"]), int(r["fov_col"])): r for r in _read_csv(bundle / "raw" / "reference_patch_qc.csv")}
     diffs = {"nuclear_std": [], "robust_nmi": [], "nmi": []}
     decision_mismatch = []
     for key, ref in reference_qc.items():
         row = patches[key]
-        diffs["nuclear_std"].append(abs(float(row["nuclear_std"]) - float(ref["DAPI_std"])))
-        diffs["robust_nmi"].append(abs(float(row["robust_nmi"]) - float(ref["robust_nmi_value"])))
-        diffs["nmi"].append(abs(float(row["nmi"]) - float(ref["nmi_value"])))
-        reference_pass = float(ref["DAPI_std"]) > 11 and float(ref["robust_nmi_value"]) > 0.03
-        if reference_pass != (int(row["qc_pass"]) == 1):
+        for name, values in diffs.items():
+            values.append(abs(float(row[name]) - float(ref[name])))
+        if int(ref["qc_pass"]) != int(row["qc_pass"]):
             decision_mismatch.append(f"{key[0]:03d}_{key[1]:03d}")
+    listed = {_tile_key(path.name) for path in (bundle / "images").glob(f"{region}_patch_*.jpg")}
+    passing = {key for key, row in patches.items() if int(row["qc_pass"]) == 1}
     report["patch_qc"] = {
         "n_tiles": len(reference_qc),
         **{f"max_abs_difference_{k}": float(max(v)) if v else None for k, v in diffs.items()},
         "decision_mismatches": decision_mismatch,
+        "passing_tiles_equal_bundle_tiles": passing == listed,
     }
 
     # H&E tiles
-    he_max, he_mean = 0, []
+    he_max, he_mean, he_bytes_equal = 0, [], 0
     for path in sorted((bundle / "images").glob(f"{region}_patch_*.jpg")):
+        produced_path = out / patches[_tile_key(path.name)]["image_path"]
+        he_bytes_equal += int(produced_path.read_bytes() == path.read_bytes())
         reference = np.asarray(Image.open(path).convert("RGB")).astype(np.int64)
-        produced = np.asarray(Image.open(out / patches[_tile_key(path.name)]["image_path"]).convert("RGB")).astype(np.int64)
+        produced = np.asarray(Image.open(produced_path).convert("RGB")).astype(np.int64)
         he_max = max(he_max, int(np.abs(produced - reference).max()))
         he_mean.append(float(np.abs(produced - reference).mean()))
-    report["he_tiles"] = {"n_tiles": len(he_mean), "max_abs_difference": he_max,
+    report["he_tiles"] = {"n_tiles": len(he_mean), "n_identical_files": he_bytes_equal, "max_abs_difference": he_max,
                           "mean_abs_difference": float(np.mean(he_mean)) if he_mean else None}
 
     # cell means
@@ -118,7 +122,7 @@ def main() -> int:
                                     "n_above_0.01": int((difference > 0.01).sum())}
     report["cell_means"] = cell_report
     print(json.dumps(report, indent=2))
-    if args.strict and (tile_diff > 0 or decision_mismatch):
+    if args.strict and (tile_diff > 0 or decision_mismatch or passing != listed):
         return 1
     return 0
 

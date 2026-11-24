@@ -98,9 +98,12 @@ tiles are written by `tiling.he_encoding`:
 
 `region_jpeg_quality` first encodes the whole FOV as a PIL JPEG of that
 quality. `fallback_library` is used when `library` cannot be loaded and is
-recorded in the report. Pillow quality 75 uses the same quantization tables
-and chroma subsampling as the libvips default, but the decoded pixels are not
-identical (on the demo region, mean absolute difference 0.73 grey levels).
+recorded in the report. The JPEG bytes depend on the libvips and libjpeg
+versions: the H&E tiles of the CRC-CODEX demo bundle were written with libvips
+8.10.6 and IJG libjpeg 9e (conda-forge `libvips=8.10.6`, `jpeg=9e`), which
+reproduce them byte for byte; other versions, and Pillow at quality 75, give
+decoded pixels that differ slightly (on the demo region, mean absolute
+difference 0.73 grey levels).
 
 **normalize.** Per channel, `q` is the TDigest `percentile` (99.9) of a
 deterministic pixel sample of the raw training tiles (`fit_split`): per tile
@@ -211,10 +214,10 @@ The split CSVs have the columns read by training and evaluation
 The CRC-CODEX demo bundle (`data/crc_codex_demo`) contains one region with its
 registered H&E (`raw/<region>/he_registered.ome.tiff`) and an 8-channel subset
 of the raw CODEX hyperstack (`codex_raw_subset.tif`; HOECHST2, DRAQ5,
-Na-K-ATPase, CD3, CD20, CD45, CD68, Cytokeratin), the benchmark quantiles of
-these channels (`raw/reference.json`) and patch QC values
-(`raw/reference_patch_qc.csv`), and the training-ready tiles, masks and cell
-table of the benchmark.
+Na-K-ATPase, CD3, CD20, CD45, CD68, Cytokeratin), the quantiles of these
+channels (`raw/reference.json`) and the patch QC values of the region
+(`raw/reference_patch_qc.csv`), next to the training-ready tiles, masks and
+cell table that `crc_codex.json` produced for all cores.
 
 ```bash
 python -m heprobench preprocess --config configs/crc_codex_demo/preprocessing.json \
@@ -224,17 +227,19 @@ python scripts/verify_crc_codex_demo_preprocessing.py --bundle data/crc_codex_de
 ```
 
 The demo runs split (from the case list), register (pre-registered), tile,
-normalize (benchmark quantiles; `--set normalization.quantiles_file=null` fits
-them, which needs a training region), patch-qc, segment (Mesmer if DeepCell is
-installed, otherwise the benchmark masks in `data/crc_codex_demo/masks`;
+normalize (quantiles of the training set; `--set normalization.quantiles_file=null`
+fits them, which needs a training region), patch-qc, segment (Mesmer if
+DeepCell is installed, otherwise the masks in `data/crc_codex_demo/masks`;
 `--set segmentation.method=masks_from_directory` forces the latter),
-cell-extract and gate. The verification script prints the maximum differences
-of the normalized tiles, QC values, H&E tiles and cell means from the bundle.
-With the bundle masks and Pillow as H&E writer, the normalized tiles and
-`nuclear_std` are identical, `robust_nmi` differs by up to 0.0024 (from the
-H&E JPEG encoder) without changing any QC decision, and cell means agree except
-for cells that extend into tiles without a benchmark mask. GMM labels fitted on
-one region differ from the cohort-level labels.
+cell-extract and gate. The verification script prints the differences of the
+normalized tiles, QC values, H&E tiles and cell means from the bundle.
+With libvips 8.10.6 and libjpeg 9e as H&E writer, the produced normalized
+tiles, H&E tiles and patch QC values are identical to the bundle. With other
+JPEG encoders the normalized tiles and `nuclear_std` are identical and
+`robust_nmi` differs by up to 0.0024 without changing any QC decision. Cell
+means agree except for a few cells that extend into tiles without a mask in
+the bundle (the bundle has masks of the passing tiles only). GMM labels fitted
+on one region differ from the labels fitted on all cores.
 
 ## Whole-slide images for the clinical analyses
 

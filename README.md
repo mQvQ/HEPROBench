@@ -71,11 +71,21 @@ The CRC-CODEX demo bundle contains six whole TMA regions (H&E patches,
 normalized CODEX targets of 12 channels, Mesmer cell masks), the published cell
 types and cellular neighborhoods of their cells, a reference cell table of all
 CRC-CODEX cells, and one region as registered raw images for the preprocessing
-demo. It is derived from Schürch et al. (TCIA CRC_FFPE-CODEX_CellNeighs and
-Mendeley Data 10.17632/mpjzbtfgfr.1, CC BY 4.0); its preparation is
+demo. The regions were processed with the repository preprocessing
+([`configs/preprocessing/crc_codex.json`](configs/preprocessing/crc_codex.json))
+from CRC-CODEX of Schürch et al. (TCIA CRC_FFPE-CODEX_CellNeighs and Mendeley
+Data 10.17632/mpjzbtfgfr.1, CC BY 4.0); the bundle is built by
 [`scripts/prepare_crc_codex_demo.py`](scripts/prepare_crc_codex_demo.py), and
-`SHA256SUMS` in the bundle lists every file. Demo settings shorten training,
-so demo scores are not benchmark results. See the [demo guide](docs/end_to_end_demo.md).
+`SHA256SUMS` in the bundle lists every file. Unpack it so that the bundle
+directory is `data/crc_codex_demo/`:
+
+```bash
+mkdir -p data
+tar -xzf heprobench_crc_codex_demo_v2.tar.gz -C data
+mv data/heprobench_crc_codex_demo_v2 data/crc_codex_demo
+```
+
+Demo settings shorten training, so demo scores are not benchmark results. See the [demo guide](docs/end_to_end_demo.md).
 
 ### 3. Run a benchmark experiment
 
