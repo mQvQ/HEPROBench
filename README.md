@@ -4,38 +4,22 @@
 
 **A benchmark for predicting multiplexed protein images from H&E**
 
-[Benchmark website](https://heprobench.pages.dev/) · [Code overview](#code-overview) · [Quick start](#quick-start) · [Methods](#methods) · [Documentation](docs/overview.md)
+[Website and leaderboard](https://heprobench.pages.dev/) · [Documentation](docs/overview.md)
 
 </div>
 
-HEPROBench compares methods that predict multiplexed protein images (CODEX,
-IMC, mIHC) from H&E through one training, inference and evaluation interface.
-The repository contains the implementation of every benchmarked method with
-its training and inference code and the configuration of each experiment, the
-preprocessing and quality control of both modalities, image-, cell- and
-biology-level evaluation, the clinical analyses, the computational-efficiency
-measurements, and the ranking. The results of the article correspond to
-version 1.0.0 ([CHANGELOG](CHANGELOG.md)).
+Virtual staining methods predict multiplexed protein images (CODEX, IMC, mIHC)
+from an H&E image of the same tissue. HEPROBench trains and evaluates these
+methods under one protocol. This repository contains
 
-## Code overview
+- the ten benchmarked methods, each with its training and inference code;
+- the preprocessing of paired H&E and multiplexed images: registration,
+  intensity normalization, patch quality control and cell segmentation;
+- the evaluation: image metrics, cell-level metrics, cell types and spatial
+  organization, and downstream clinical analyses;
+- a small public demo dataset on which all of the above runs.
 
-| Component | Code | Configurations | Guide |
-| --- | --- | --- | --- |
-| Method implementations (architectures, losses, training and inference) | [`methods/<name>/implementation/`](methods) | [`configs/experiments/`](configs/experiments) | [Methods](docs/methods.md) |
-| Method runners and registry | [`methods/<name>/runner.py`](methods), [`methods/registry.json`](methods/registry.json) | | [CLI](docs/unified_cli.md) |
-| Pathology foundation models (DPT-FM) | [`methods/miphei_vit/implementation/hepro/src/generators/`](methods/miphei_vit/implementation/hepro/src/generators), [`methods/pfm/specs.json`](methods/pfm/specs.json) | [`configs/foundation_models/`](configs/foundation_models) | [Methods](docs/methods.md#pathology-foundation-models-dpt_fm) |
-| Preprocessing and quality control (multiplex and H&E, whole-slide patches, cell features) | [`heprobench/preprocess.py`](heprobench/preprocess.py), [`heprobench/wsi.py`](heprobench/wsi.py), [`heprobench/clinical_cells.py`](heprobench/clinical_cells.py) | [`configs/preprocessing/`](configs/preprocessing) | [Preprocessing](docs/preprocessing.md) |
-| Image and cell evaluation | [`heprobench/evaluate.py`](heprobench/evaluate.py), [`heprobench/cell_eval.py`](heprobench/cell_eval.py) | `evaluation` block of each experiment | [Evaluation](docs/evaluation.md) |
-| Biological evaluation (cell types, neighborhoods, enrichment, spatial statistics, scale) | [`heprobench/biology/`](heprobench/biology) | [`configs/crc_codex_demo/biology.json`](configs/crc_codex_demo/biology.json) | [Biological evaluation](docs/biological_evaluation.md) |
-| Overview score and ranking | [`heprobench/ranking.py`](heprobench/ranking.py) | | [Evaluation](docs/evaluation.md#overview-score) |
-| Clinical evaluation: deep model (AMIL/MCAT), encoders | [`heprobench/clinical_pipeline.py`](heprobench/clinical_pipeline.py), [`heprobench/clinical_models.py`](heprobench/clinical_models.py), [`heprobench/clinical_features.py`](heprobench/clinical_features.py), [`heprobench/clinical_encoders.py`](heprobench/clinical_encoders.py) | [`configs/clinical/`](configs/clinical) | [Clinical evaluation](docs/clinical_evaluation.md) |
-| Clinical evaluation: comparison against H&E, interpretable Cox model, calibration, molecular consistency | [`heprobench/clinical_analysis.py`](heprobench/clinical_analysis.py), [`heprobench/clinical_molecular.py`](heprobench/clinical_molecular.py) | [`configs/demo/clinical_analysis/`](configs/demo/clinical_analysis) | [Clinical evaluation](docs/clinical_evaluation.md) |
-| Computational efficiency | [`heprobench/profile.py`](heprobench/profile.py), `methods/<name>/implementation/measure_*.py` | `evaluation.efficiency` | [Evaluation](docs/evaluation.md#computational-efficiency) |
-| Adding a dataset or a method | [`examples/`](examples) | | [Add a dataset](docs/add_dataset.md), [Add a method](docs/add_method.md) |
-
-## Quick start
-
-### 1. Install
+## Installation
 
 ```bash
 git clone https://github.com/mQvQ/HEPROBench.git
@@ -44,87 +28,127 @@ conda env create -f environment.yml
 conda activate heprobench
 ```
 
-or, with pip (install PyTorch and torchvision for your device first):
+Without conda, install PyTorch and torchvision for your device, then
 
 ```bash
 pip install -r requirements-full.txt
 pip install -e .
-pytest
 ```
 
-HEX additionally needs MUSK (`pip install "git+https://github.com/lilab-stanford/MUSK.git"`);
-preprocessing needs the packages in `requirements-preprocessing.txt` (VALIS,
-DeepCell/Mesmer and StarDist are optional and only needed for registration and
-segmentation).
+`pytest` checks the installation in about a minute and needs no data or GPU.
 
-### 2. Demos
+## Quick start
 
-| Demo | Command | Data |
-| --- | --- | --- |
-| Evaluation stack on generated predictions | `bash run_evaluation_demo.sh` | synthetic fixture `demo_data/` |
-| Every method: train, infer, validate, evaluate | `bash run_all_method_demos.sh --device cpu` | synthetic fixture |
-| Every method on CRC-CODEX patches | `python scripts/download_crc_codex_demo.py` then `bash run_all_method_demos.sh --config-dir configs/crc_codex_patches_demo --device cuda:0` | 12 CRC-CODEX patch pairs (hosted) |
-| CRC-CODEX regions: methods, evaluation, biological evaluation, preprocessing from raw inputs | `bash run_crc_codex_demo.sh --device cuda:0` | CRC-CODEX demo bundle in `data/crc_codex_demo/` |
-| Clinical analyses | `PYTHON_BIN=python bash run_clinical_demo.sh cpu` | synthetic patients |
-
-The CRC-CODEX demo bundle contains six whole TMA regions (H&E patches,
-normalized CODEX targets of 12 channels, Mesmer cell masks), the published cell
-types and cellular neighborhoods of their cells, a reference cell table of all
-CRC-CODEX cells, and one region as registered raw images for the preprocessing
-demo. The regions were processed with the repository preprocessing
-([`configs/preprocessing/crc_codex.json`](configs/preprocessing/crc_codex.json))
-from CRC-CODEX of Schürch et al. (TCIA CRC_FFPE-CODEX_CellNeighs and Mendeley
-Data 10.17632/mpjzbtfgfr.1, CC BY 4.0); the bundle is built by
-[`scripts/prepare_crc_codex_demo.py`](scripts/prepare_crc_codex_demo.py), and
-`SHA256SUMS` in the bundle lists every file. Unpack it so that the bundle
-directory is `data/crc_codex_demo/`:
+The demo dataset holds six tissue regions of a public colorectal cancer CODEX
+dataset (155 MB). One command downloads it, trains two methods for a few
+minutes, and evaluates them:
 
 ```bash
-mkdir -p data
-tar -xzf heprobench_crc_codex_demo_v2.tar.gz -C data
-mv data/heprobench_crc_codex_demo_v2 data/crc_codex_demo
+bash run_crc_codex_demo.sh --device cuda:0
 ```
 
-Demo settings shorten training, so demo scores are not benchmark results. See the [demo guide](docs/end_to_end_demo.md).
+The script
 
-### 3. Run a benchmark experiment
+1. downloads the demo data to `data/crc_codex_demo/`;
+2. trains Pix2Pix and Miphei-ViT and predicts the validation and test regions;
+3. computes the image and cell-level metrics;
+4. evaluates cell types, cellular neighborhoods and their spatial relations
+   against the published annotations;
+5. runs the preprocessing on one region from its registered raw images.
+
+Results are written to `outputs/crc_codex_demo/`. Choose other methods with
+`--method`, for example `--method rosie --method cut`. The demo trains only
+briefly, so its scores are far below those of fully trained models.
+
+The clinical analyses (survival models, comparison with H&E features,
+association with gene expression) have their own demo on simulated patients:
 
 ```bash
-python -m heprobench train --config configs/experiments/rosie.json --dry-run
-python -m heprobench train --config configs/experiments/rosie.json --set data.root_dir=/path/to/dataset
-python -m heprobench infer --config configs/experiments/rosie.json
-python -m heprobench evaluate --config configs/experiments/rosie.json --pred-dir <run_dir>/predictions
+bash run_clinical_demo.sh cpu
 ```
 
-Experiment JSONs contain example paths; set the dataset and checkpoint
-locations with `--set` or a small JSON that `extends` the experiment. Gated
-foundation models read `HF_TOKEN` from the environment.
+## Use it on your own data
+
+1. **Prepare the data.** Bring your paired images into the
+   [data format](docs/data_format.md), either directly or with the
+   [preprocessing pipeline](docs/preprocessing.md) and a configuration for your
+   dataset ([how to add a dataset](docs/add_dataset.md)).
+
+2. **Train a method and predict.**
+
+   ```bash
+   python -m heprobench train --config configs/experiments/rosie.json --set data.root_dir=/path/to/dataset
+   python -m heprobench infer --config configs/experiments/rosie.json --set data.root_dir=/path/to/dataset
+   ```
+
+   Each method has one file in [`configs/experiments/`](configs/experiments)
+   with the settings used in the benchmark. Add `--dry-run` to see the
+   command without running it.
+
+3. **Evaluate.**
+
+   ```bash
+   python -m heprobench evaluate --config configs/experiments/rosie.json --pred-dir <run_dir>/predictions
+   ```
+
+Predictions from any other model can be evaluated in the same way once they
+are saved in the [prediction format](docs/submission_format.md);
+`python -m heprobench validate-submission` checks the files first.
+
+## Add your own method
+
+A new method needs a small runner script and one entry in a registry file; the
+framework code stays unchanged. [`examples/new_method/`](examples/new_method)
+is a complete template, and [the guide](docs/add_method.md) explains each step.
+To have a method included in the benchmark and the leaderboard, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Methods
 
-| Method | Configuration | Formulation |
+| Method | Name in configurations | Approach |
 | --- | --- | --- |
 | Pix2Pix | `pix2pix` | paired conditional GAN |
-| HistoPlexer | `histoplexer` | paired generation with Gaussian pyramid and patch-wise contrastive losses, designed for serial sections |
+| HistoPlexer | `histoplexer` | paired GAN with Gaussian pyramid and patch-wise contrastive losses, designed for serial sections |
 | CycleGAN | `cyclegan` | unpaired, cycle-consistent GAN |
 | CUT | `cut` | unpaired, patch-wise contrastive translation |
-| Miphei-ViT | `miphei_vit` | dense regression, H-Optimus-0 encoder with LoRA |
-| GigaTIME | `gigatime_original` | multi-label segmentation (released model, probabilities as intensities) |
-| GigaTIME-Reg | `gigatime_reg` | regression formulation of the GigaTIME network |
-| ROSIE | `rosie` | context-aggregated regression (8 × 8-pixel blocks) |
-| HEX | `hex` | context-aggregated regression with MUSK and feature distribution smoothing (14 × 14-pixel blocks) |
-| DPT-FM | `dpt_fm` | 15 frozen pathology foundation models with a DPT decoder |
+| Miphei-ViT | `miphei_vit` | dense regression with the H-Optimus-0 encoder |
+| GigaTIME | `gigatime_original` | multi-label segmentation, released model |
+| GigaTIME-Reg | `gigatime_reg` | regression version of the GigaTIME network |
+| ROSIE | `rosie` | regression of local mean intensities (8 × 8-pixel blocks) |
+| HEX | `hex` | regression of local mean intensities with the MUSK encoder (14 × 14-pixel blocks) |
+| DPT-FM | `dpt_fm` | one of 15 frozen pathology foundation models with a DPT decoder |
 
-Implementations, objectives and training settings are described in
-[docs/methods.md](docs/methods.md), including the correction of the patch-wise
-contrastive loss of HistoPlexer. Upstream sources and revisions are listed in
-[UPSTREAM.md](UPSTREAM.md).
+[docs/methods.md](docs/methods.md) describes each implementation and its
+training settings, including the correction of the patch-wise contrastive loss
+of HistoPlexer. HEX needs one extra package:
+`pip install "git+https://github.com/lilab-stanford/MUSK.git"`. Foundation
+models with restricted access read a Hugging Face token from the environment
+variable `HF_TOKEN`.
 
-## Contributing, license and citation
+## Repository layout
 
-New methods and datasets are submitted through the repository; the maintainers
-reproduce the results, validate the predictions and evaluate submitted code on
-the in-house cohorts ([CONTRIBUTING.md](CONTRIBUTING.md)). HEPROBench's own
-code is released under the [MIT license](LICENSE); method implementations keep
-the license of their upstream source ([UPSTREAM.md](UPSTREAM.md)). Please cite
-the article listed in [CITATION.cff](CITATION.cff).
+```text
+methods/          one directory per method: implementation and runner
+configs/          experiments, preprocessing of each dataset, demos, clinical analyses
+heprobench/       command-line interface, preprocessing, evaluation, clinical analyses
+examples/         templates for a new dataset and a new method
+docs/             guides for every component
+```
+
+| Topic | Guide |
+| --- | --- |
+| Preprocessing and quality control | [docs/preprocessing.md](docs/preprocessing.md) |
+| Image and cell-level evaluation, ranking, efficiency | [docs/evaluation.md](docs/evaluation.md) |
+| Cell types, neighborhoods and spatial analyses | [docs/biological_evaluation.md](docs/biological_evaluation.md) |
+| Clinical analyses | [docs/clinical_evaluation.md](docs/clinical_evaluation.md) |
+| Command-line reference | [docs/unified_cli.md](docs/unified_cli.md) |
+
+## Citation and license
+
+Please cite the article listed in [CITATION.cff](CITATION.cff). The results of
+the article correspond to version 1.0.0 of this repository.
+
+HEPROBench's own code is released under the [MIT license](LICENSE). The method
+implementations keep the licenses of their original repositories, which are
+listed in [UPSTREAM.md](UPSTREAM.md). The demo data are derived from
+Schürch et al., *Cell* 2020 (CC BY 4.0).

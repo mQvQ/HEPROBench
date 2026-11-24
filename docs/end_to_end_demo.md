@@ -35,12 +35,10 @@ remain as aliases.)
 
 ## CRC-CODEX regions
 
-Unpack the demo bundle so that its directory is `data/crc_codex_demo/`:
+Download the demo bundle (155 MB) to `data/crc_codex_demo/`:
 
 ```bash
-mkdir -p data
-tar -xzf heprobench_crc_codex_demo_v2.tar.gz -C data
-mv data/heprobench_crc_codex_demo_v2 data/crc_codex_demo
+python scripts/download_crc_codex_demo.py --regions
 ```
 
 and run

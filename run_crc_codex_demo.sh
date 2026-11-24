@@ -3,8 +3,8 @@
 # and preprocessing of one region from its registered raw images.
 #
 # Usage: bash run_crc_codex_demo.sh [--device cuda:0] [--method pix2pix --method miphei_vit ...]
-# The demo bundle must be in data/crc_codex_demo/ (see README); every file is
-# checked against the bundle's SHA256SUMS first.
+# The demo bundle is read from data/crc_codex_demo/ and downloaded there when it is
+# missing; every file is checked against the bundle's SHA256SUMS first.
 set -euo pipefail
 # PyTorch and XGBoost ship separate OpenMP runtimes on macOS; one thread avoids their clash.
 [ "$(uname)" = "Darwin" ] && export OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}"
@@ -25,7 +25,11 @@ while [ $# -gt 0 ]; do
 done
 [ ${#methods[@]} -eq 0 ] && methods=(--method pix2pix --method miphei_vit)
 
-"$python_bin" scripts/download_crc_codex_demo.py --verify "$bundle"
+if [ -d "$bundle" ]; then
+  "$python_bin" scripts/download_crc_codex_demo.py --verify "$bundle"
+else
+  "$python_bin" scripts/download_crc_codex_demo.py --regions
+fi
 
 # 1. Methods: train, valid/test inference, submission validation, image and cell evaluation.
 "$python_bin" scripts/run_all_method_demos.py --config-dir configs/crc_codex_demo --device "$device" \
