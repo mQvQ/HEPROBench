@@ -1,0 +1,74 @@
+cff-version: 1.2.0
+message: "If you use HEPROBench, please cite the article below."
+title: "HEPROBench"
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/mQvQ/HEPROBench"
+url: "https://heprobench.pages.dev/"
+type: software
+authors:
+  - family-names: Ma
+    given-names: Tao
+    affiliation: "School of Computing and Data Science, The University of Hong Kong"
+  - family-names: Zhao
+    given-names: Weiqin
+    affiliation: "School of Computing and Data Science, The University of Hong Kong"
+  - family-names: Huang
+    given-names: Yanyan
+    affiliation: "School of Computing and Data Science, The University of Hong Kong"
+  - family-names: Zhu
+    given-names: Lingting
+    affiliation: "School of Computing and Data Science, The University of Hong Kong"
+  - family-names: Li
+    given-names: Hao
+    affiliation: "School of Computing and Data Science, The University of Hong Kong"
+  - family-names: Wu
+    given-names: Zhenqin
+    affiliation: "School of Computing and Data Science, The University of Hong Kong"
+  - family-names: Han
+    given-names: Zhen
+    affiliation: "Department of General Surgery, Nanfang Hospital, Southern Medical University"
+  - family-names: Hu
+    given-names: Yanfeng
+    affiliation: "Department of General Surgery, Nanfang Hospital, Southern Medical University"
+  - family-names: Jiang
+    given-names: Yuming
+    affiliation: "School of Medicine, Wake Forest University"
+  - family-names: Liang
+    given-names: Li
+    affiliation: "Department of Pathology, School of Basic Medical Sciences, Nanfang Hospital, Southern Medical University"
+  - family-names: Huang
+    given-names: Yuanhua
+    affiliation: "School of Computing and Data Science and School of Biomedical Sciences, The University of Hong Kong"
+  - family-names: Yu
+    given-names: Lequan
+    affiliation: "School of Computing and Data Science, The University of Hong Kong"
+preferred-citation:
+  type: article
+  title: "Benchmarking virtual spatial proteomics prediction from histopathology images for clinical utility"
+  authors:
+    - family-names: Ma
+      given-names: Tao
+    - family-names: Zhao
+      given-names: Weiqin
+    - family-names: Huang
+      given-names: Yanyan
+    - family-names: Zhu
+      given-names: Lingting
+    - family-names: Li
+      given-names: Hao
+    - family-names: Wu
+      given-names: Zhenqin
+    - family-names: Han
+      given-names: Zhen
+    - family-names: Hu
+      given-names: Yanfeng
+    - family-names: Jiang
+      given-names: Yuming
+    - family-names: Liang
+      given-names: Li
+    - family-names: Huang
+      given-names: Yuanhua
+    - family-names: Yu
+      given-names: Lequan
+  # journal, year, volume, doi: to be completed on publication

@@ -1,4 +1,4 @@
-name: heprobench-review
+name: heprobench
 channels:
   - pytorch
   - nvidia

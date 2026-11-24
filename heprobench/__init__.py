@@ -1,4 +1,3 @@
-"""HEPROBench review demo package."""
+"""HEPROBench: benchmark for predicting multiplexed protein images from H&E."""
 
-__version__ = "0.1.0"
-
+__version__ = "1.0.0"

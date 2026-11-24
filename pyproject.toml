@@ -3,10 +3,11 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "heprobench-review"
-version = "0.1.0"
-description = "Runnable HEPROBench review framework with real and synthetic demos and method-specific pipelines."
+name = "heprobench"
+version = "1.0.0"
+description = "Benchmark for predicting multiplexed protein images from H&E: method pipelines, preprocessing, image, cell, biological and clinical evaluation."
 requires-python = ">=3.10"
+license = {text = "MIT"}
 dependencies = [
   "torch>=2.1",
   "torchvision>=0.16",
@@ -23,6 +24,7 @@ dependencies = [
   "scikit-image>=0.22",
   "scikit-learn>=1.4",
   "xgboost>=2.1",
+  "scikit-survival>=0.23",
 ]
 
 [project.scripts]

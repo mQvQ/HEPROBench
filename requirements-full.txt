@@ -20,19 +20,19 @@ pandas>=2.1
 pytorch-lightning==2.5.0.post0
 pyvips>=2.2
 pytest>=8
-robust-loss-pytorch>=0.0.2
+robust_loss_pytorch @ git+https://github.com/jonbarron/robust_loss_pytorch.git@0c25c59ddbd0a14e5d963ae4f3847f8f3974fdc4
 safetensors>=0.4
 scikit-image>=0.22
 scikit-learn>=1.4
+scikit-survival>=0.23
 scipy>=1.12
 segmentation-models-pytorch==0.4.0
-slidevips>=0.1
+slidevips @ git+https://github.com/Sanofi-Public/MIPHEI-ViT.git@bf10ab14f372adb3c9e8c589a43a8b3398941bab#subdirectory=slidevips-python
 tensorboard>=2.15
 timm>=1.0
 torchmetrics==1.6.2
 tqdm>=4.66
 transformers>=4.45
-visdom>=0.2
 wandb>=0.17
 
 # HEX also requires the upstream MUSK package as an internal dependency:
