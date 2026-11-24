@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,19 @@ from heprobench.profile import profile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def method_demo_configs(directory: Path) -> list[Path]:
+    """Demo JSON files that configure a method (skips shared fragments and other demo inputs)."""
+
+    configs = []
+    for path in sorted(directory.glob("*.json")):
+        if path.name.startswith("_"):
+            continue
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if "method" in payload or "extends" in payload:
+            configs.append(path)
+    return configs
 
 
 class RegistryTests(unittest.TestCase):
@@ -80,15 +94,15 @@ class RegistryTests(unittest.TestCase):
 class DryRunTests(unittest.TestCase):
     CASES = {
         "rosie": ("configs/experiments/rosie.json", "train_he2sp.py"),
-        "hex": ("configs/experiments/hex.json", "run_train_dist_sp_fds_paper_norm01.py"),
-        "cut": ("configs/experiments/cut.json", "train.py"),
+        "hex": ("configs/experiments/hex.json", "hex/implementation/run.py"),
+        "cut": ("configs/experiments/cut.json", "train_ddp.py"),
         "pix2pix": ("configs/experiments/pix2pix.json", "train.py"),
         "cyclegan": ("configs/experiments/cyclegan.json", "train.py"),
         "histoplexer": ("configs/experiments/histoplexer.json", "bin.train_ddp_imc01"),
-        "gigatime_original": ("configs/experiments/gigatime_original.json", "db_train.py"),
-        "gigatime_reg": ("configs/experiments/gigatime_reg.json", "run.py"),
-        "miphei_vit": ("configs/experiments/miphei_vit.json", "run.py"),
-        "dpt_fm": ("configs/foundation_models/uni.json", "run.py"),
+        "gigatime_original": ("configs/demo/gigatime_original.json", "db_train.py"),
+        "gigatime_reg": ("configs/experiments/gigatime_reg.json", "run_new_norm.py"),
+        "miphei_vit": ("configs/experiments/miphei_vit.json", "run_new_norm.py"),
+        "dpt_fm": ("configs/foundation_models/uni.json", "run_new_norm.py"),
     }
 
     def test_every_training_runner_resolves_native_command(self) -> None:
@@ -124,6 +138,32 @@ class DryRunTests(unittest.TestCase):
                     payload = json.loads(native_path.read_text(encoding="utf-8"))
                     self.assertEqual(payload["method_name"], f"DPT-{config_path.stem}")
 
+    def test_gigatime_original_experiment_is_zero_shot(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with self.assertRaises(subprocess.CalledProcessError):
+                dispatch_method_task(
+                    task="train",
+                    method_name="gigatime_original",
+                    config_path=ROOT / "configs" / "experiments" / "gigatime_original.json",
+                    output_dir=temp_dir,
+                    dry_run=True,
+                )
+            result = dispatch_method_task(
+                task="infer",
+                method_name="gigatime_original",
+                config_path=ROOT / "configs" / "experiments" / "gigatime_original.json",
+                output_dir=temp_dir,
+                dry_run=True,
+            )
+            payload = json.loads(Path(result["native"]["native_config"]).read_text(encoding="utf-8"))
+        self.assertEqual(payload["batch_size"], 16)
+        self.assertEqual(payload["output_nc"], 23)
+        channels = json.loads(Path(payload["channel_names_file"]).read_text(encoding="utf-8"))
+        self.assertEqual(len(channels), 23)
+        model_config = json.loads(Path(payload["model_config_path"]).read_text(encoding="utf-8"))
+        self.assertEqual(model_config["model_args"]["img_size"], 256)
+        self.assertEqual(model_config["num_classes"], 23)
+
     def test_unregistered_encoder_cannot_enter_through_set_override(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             with self.assertRaises(KeyError):
@@ -151,8 +191,7 @@ class DryRunTests(unittest.TestCase):
         self.assertNotIn("--batch_size 64", result["native"]["command"])
 
     def test_demo_configs_use_bundled_split_csvs(self) -> None:
-        demo_configs = sorted((ROOT / "configs" / "demo").glob("*.json"))
-        demo_configs = [path for path in demo_configs if not path.name.startswith("_")]
+        demo_configs = method_demo_configs(ROOT / "configs" / "demo")
         self.assertEqual(len(demo_configs), 10)
         with tempfile.TemporaryDirectory() as temp_dir:
             for config_path in demo_configs:
@@ -166,24 +205,23 @@ class DryRunTests(unittest.TestCase):
                     )
                     self.assertTrue(result["native"]["command"])
 
-    def test_real_reviewer_configs_are_isolated_from_synthetic_demo(self) -> None:
-        reviewer_configs = sorted((ROOT / "configs" / "reviewer_demo").glob("*.json"))
-        reviewer_configs = [path for path in reviewer_configs if not path.name.startswith("_")]
-        self.assertEqual(len(reviewer_configs), 10)
-        for config_path in reviewer_configs:
+    def test_crc_codex_patch_configs_are_isolated_from_synthetic_demo(self) -> None:
+        patch_configs = sorted((ROOT / "configs" / "crc_codex_patches_demo").glob("*.json"))
+        patch_configs = [path for path in patch_configs if not path.name.startswith("_")]
+        self.assertEqual(len(patch_configs), 10)
+        for config_path in patch_configs:
             with self.subTest(config=config_path.name):
                 config, _ = load_experiment_config(config_path)
-                self.assertIn("reviewer_data/crc_codex", config["data"]["root_dir"])
+                self.assertIn("data/crc_codex_patches", config["data"]["root_dir"])
                 self.assertNotIn("demo_data", json.dumps(config["data"]))
-                self.assertIn("outputs/reviewer_demo", config["output"]["run_dir"])
+                self.assertIn("outputs/crc_codex_patches_demo", config["output"]["run_dir"])
                 self.assertIn(
-                    "reviewer_data/crc_codex",
+                    "data/crc_codex_patches",
                     config["evaluation"]["cell"]["annotations_csv"],
                 )
 
     def test_demo_inference_configs_match_four_channel_bundle(self) -> None:
-        demo_configs = sorted((ROOT / "configs" / "demo").glob("*.json"))
-        demo_configs = [path for path in demo_configs if not path.name.startswith("_")]
+        demo_configs = method_demo_configs(ROOT / "configs" / "demo")
         with tempfile.TemporaryDirectory() as temp_dir:
             for config_path in demo_configs:
                 with self.subTest(config=config_path.name):
@@ -230,7 +268,8 @@ class DryRunTests(unittest.TestCase):
                     self.assertEqual(train_payload["output"]["checkpoint_dir"], infer_payload["checkpoint_dir"])
 
         hex_config, _ = load_experiment_config(ROOT / "configs" / "demo" / "hex.json")
-        self.assertEqual(hex_config["train"]["ckpt_interval"], 1)
+        self.assertEqual(hex_config["train"]["ckpt_every_epochs"], 1)
+        self.assertEqual(hex_config["train"]["limit_train_batches"], 1)
         self.assertTrue(hex_config["model"]["checkpoint_path"].endswith("checkpoint_step_1.pth"))
 
     def test_shared_batch_size_reaches_each_native_pipeline(self) -> None:
@@ -285,6 +324,31 @@ class DryRunTests(unittest.TestCase):
 
         cut, _ = load_experiment_config(ROOT / "configs" / "experiments" / "cut.json")
         self.assertEqual(cut["train"]["batch_size"], 8)
+        self.assertEqual(cut["native"]["train"]["launcher"]["type"], "torchrun")
+        self.assertEqual(cut["native"]["train"]["launcher"]["nproc_per_node"], 2)
+
+        hex_cfg, _ = load_experiment_config(ROOT / "configs" / "experiments" / "hex.json")
+        self.assertEqual(hex_cfg["train"]["epochs"], 120)
+        self.assertEqual(hex_cfg["train"]["stage1_epochs"], 100)
+        self.assertEqual(hex_cfg["train"]["batch_size"], 16)
+        self.assertEqual(hex_cfg["train"]["lr"], 0.00001)
+        self.assertEqual(hex_cfg["train"]["lr_gamma"], 0.95)
+        self.assertEqual(hex_cfg["protocol"]["fds"]["bins"], 50)
+        self.assertEqual(hex_cfg["native"]["infer"]["config"]["stride"], 14)
+        self.assertEqual(hex_cfg["native"]["infer"]["config"]["img_size"], 384)
+
+        rosie_infer = rosie["native"]["infer"]["config"]
+        self.assertEqual(rosie["inference"]["batch_size"], 64)
+        self.assertEqual((rosie_infer["stride"], rosie_infer["crop_size"], rosie_infer["img_size"]), (8, 128, 224))
+        self.assertEqual(rosie_infer["preprocess_backend"], "grid_sample")
+
+        for name in ("miphei_vit", "gigatime_reg"):
+            hepro, _ = load_experiment_config(ROOT / "configs" / "experiments" / f"{name}.json")
+            self.assertIsNone(hepro["train"]["eval_every_n_steps"])
+            self.assertEqual(hepro["train"]["max_steps"], 100000)
+            self.assertTrue(hepro["train"]["callbacks"]["early_stopping"]["enabled"])
+        dpt, _ = load_experiment_config(ROOT / "configs" / "foundation_models" / "uni.json")
+        self.assertEqual(dpt["native"]["infer"]["config"]["inference_normalization"], "as_run")
 
         cycle, _ = load_experiment_config(ROOT / "configs" / "experiments" / "cyclegan.json")
         self.assertEqual(cycle["native"]["train"]["args"]["input_nc"], 3)
@@ -298,8 +362,7 @@ class DryRunTests(unittest.TestCase):
         self.assertEqual(histo["native"]["infer"]["config"]["output_nc"], 60)
 
     def test_every_demo_config_has_a_native_efficiency_profile(self) -> None:
-        demo_configs = sorted((ROOT / "configs" / "demo").glob("*.json"))
-        demo_configs = [path for path in demo_configs if not path.name.startswith("_")]
+        demo_configs = method_demo_configs(ROOT / "configs" / "demo")
         with tempfile.TemporaryDirectory() as temp_dir:
             for config_path in demo_configs:
                 with self.subTest(config=config_path.name):

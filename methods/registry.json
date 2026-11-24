@@ -2,10 +2,10 @@
   "schema_version": "heprobench_method_registry_v1",
   "methods": {
     "miphei_vit": {
-      "display_name": "MIPHEI-ViT",
+      "display_name": "Miphei-ViT",
       "paradigm": "dense_regression",
       "aliases": ["miphei-vit", "vitmatte"],
-      "source": {"kind": "adapted", "upstream": "https://github.com/Sanofi-Public/MIPHEI-ViT"},
+      "source": {"kind": "adapted", "upstream": "https://github.com/Sanofi-Public/MIPHEI-ViT", "commit": "2887b5f26fdf9a97f5c136ef4428d46a170045fd", "notes": "Training entry point run_new_norm.py (src/new_norm_train.py); shared with GigaTIME-Reg and DPT-FM."},
       "tasks": {
         "train": {"entrypoint": "methods/miphei_vit/runner.py"},
         "infer": {"entrypoint": "methods/miphei_vit/runner.py"}
@@ -35,7 +35,7 @@
       "display_name": "HEX",
       "paradigm": "context_aggregated_regression",
       "aliases": [],
-      "source": {"kind": "adapted", "upstream": "https://github.com/lilab-stanford/HEX", "commit": "83a8264883637ec894e08cb1e80b218db2b297ea"},
+      "source": {"kind": "adapted", "upstream": "https://github.com/lilab-stanford/HEX", "commit": "f5224d53f5922aac0b7f4c9d8a83802e9c93cfa9", "notes": "Model and per-marker FDS: upstream hex/utils.py at this commit (implementation/hex/official_utils.py; MUSK weight path from HEX_MUSK_CKPT). The patch dataset in implementation/hex/utils.py derives from upstream 83a8264883637ec894e08cb1e80b218db2b297ea."},
       "tasks": {
         "train": {"entrypoint": "methods/hex/runner.py"},
         "infer": {"entrypoint": "methods/hex/runner.py"}
@@ -82,7 +82,7 @@
       }
     },
     "gigatime_original": {
-      "display_name": "GigaTIME-Original",
+      "display_name": "GigaTIME",
       "paradigm": "multilabel_binary_segmentation",
       "aliases": ["gigatime-binary", "gigatime_original"],
       "source": {"kind": "adapted", "upstream": "https://github.com/prov-gigatime/GigaTIME", "commit": "9240b5bac9114fc7dbc849cad741563e4d1b1a43"},

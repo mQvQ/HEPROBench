@@ -2,31 +2,36 @@
 
 # HEPROBench
 
-**A benchmark for H&E-to-multiplex protein prediction**
+**A benchmark for predicting multiplexed protein images from H&E**
 
-[Benchmark website](https://heprobench.pages.dev/) · [Code overview](#code-overview) · [Quick start](#quick-start) · [Methods](#methods)
+[Benchmark website](https://heprobench.pages.dev/) · [Code overview](#code-overview) · [Quick start](#quick-start) · [Methods](#methods) · [Documentation](docs/overview.md)
 
 </div>
 
-HEPROBench compares H&E-to-multiplex protein prediction methods through a shared
-training, inference, and evaluation interface. This repository provides
-method-specific implementations, experiment configurations, preprocessing and
-quality-control code, image and cell evaluation, downstream clinical analysis,
-and computational-efficiency tools.
+HEPROBench compares methods that predict multiplexed protein images (CODEX,
+IMC, mIHC) from H&E through one training, inference and evaluation interface.
+The repository contains the implementation of every benchmarked method with
+its training and inference code and the configuration of each experiment, the
+preprocessing and quality control of both modalities, image-, cell- and
+biology-level evaluation, the clinical analyses, the computational-efficiency
+measurements, and the ranking. The results of the article correspond to
+version 1.0.0 ([CHANGELOG](CHANGELOG.md)).
 
 ## Code overview
 
-| Component | Code and configurations | Guide |
-| --- | --- | --- |
-| Method architectures, training, and inference | [`methods/`](methods), [`configs/experiments/`](configs/experiments) | [Methods and training defaults](docs/methods.md) |
-| Preprocessing and quality control | [`heprobench/preprocess.py`](heprobench/preprocess.py), [`configs/preprocessing/`](configs/preprocessing) | [Dataset protocols](docs/preprocessing_datasets.md) |
-| Image and cell evaluation | [`heprobench/evaluate.py`](heprobench/evaluate.py), [`heprobench/cell_eval.py`](heprobench/cell_eval.py) | [Evaluation protocol](docs/evaluation.md) |
-| Clinical evaluation | [`heprobench/clinical_pipeline.py`](heprobench/clinical_pipeline.py), [`configs/clinical/`](configs/clinical) | [Inputs, models, and analysis](docs/clinical_evaluation.md) |
-| Computational efficiency | [`heprobench/profile.py`](heprobench/profile.py) and method-specific measurement scripts | [Profiling commands](docs/unified_cli.md) |
-
-The JSON-based CLI dispatches training and inference to each method's native
-implementation. It records the resolved configuration and command, and writes
-predictions in a shared [HDF5 format](docs/submission_format.md).
+| Component | Code | Configurations | Guide |
+| --- | --- | --- | --- |
+| Method implementations (architectures, losses, training and inference) | [`methods/<name>/implementation/`](methods) | [`configs/experiments/`](configs/experiments) | [Methods](docs/methods.md) |
+| Method runners and registry | [`methods/<name>/runner.py`](methods), [`methods/registry.json`](methods/registry.json) | | [CLI](docs/unified_cli.md) |
+| Pathology foundation models (DPT-FM) | [`methods/miphei_vit/implementation/hepro/src/generators/`](methods/miphei_vit/implementation/hepro/src/generators), [`methods/pfm/specs.json`](methods/pfm/specs.json) | [`configs/foundation_models/`](configs/foundation_models) | [Methods](docs/methods.md#pathology-foundation-models-dpt_fm) |
+| Preprocessing and quality control (multiplex and H&E, whole-slide patches, cell features) | [`heprobench/preprocess.py`](heprobench/preprocess.py), [`heprobench/wsi.py`](heprobench/wsi.py), [`heprobench/clinical_cells.py`](heprobench/clinical_cells.py) | [`configs/preprocessing/`](configs/preprocessing) | [Preprocessing](docs/preprocessing.md) |
+| Image and cell evaluation | [`heprobench/evaluate.py`](heprobench/evaluate.py), [`heprobench/cell_eval.py`](heprobench/cell_eval.py) | `evaluation` block of each experiment | [Evaluation](docs/evaluation.md) |
+| Biological evaluation (cell types, neighborhoods, enrichment, spatial statistics, scale) | [`heprobench/biology/`](heprobench/biology) | [`configs/crc_codex_demo/biology.json`](configs/crc_codex_demo/biology.json) | [Biological evaluation](docs/biological_evaluation.md) |
+| Overview score and ranking | [`heprobench/ranking.py`](heprobench/ranking.py) | | [Evaluation](docs/evaluation.md#overview-score) |
+| Clinical evaluation: deep model (AMIL/MCAT), encoders | [`heprobench/clinical_pipeline.py`](heprobench/clinical_pipeline.py), [`heprobench/clinical_models.py`](heprobench/clinical_models.py), [`heprobench/clinical_features.py`](heprobench/clinical_features.py), [`heprobench/clinical_encoders.py`](heprobench/clinical_encoders.py) | [`configs/clinical/`](configs/clinical) | [Clinical evaluation](docs/clinical_evaluation.md) |
+| Clinical evaluation: comparison against H&E, interpretable Cox model, calibration, molecular consistency | [`heprobench/clinical_analysis.py`](heprobench/clinical_analysis.py), [`heprobench/clinical_molecular.py`](heprobench/clinical_molecular.py) | [`configs/demo/clinical_analysis/`](configs/demo/clinical_analysis) | [Clinical evaluation](docs/clinical_evaluation.md) |
+| Computational efficiency | [`heprobench/profile.py`](heprobench/profile.py), `methods/<name>/implementation/measure_*.py` | `evaluation.efficiency` | [Evaluation](docs/evaluation.md#computational-efficiency) |
+| Adding a dataset or a method | [`examples/`](examples) | | [Add a dataset](docs/add_dataset.md), [Add a method](docs/add_method.md) |
 
 ## Quick start
 
@@ -36,121 +41,80 @@ predictions in a shared [HDF5 format](docs/submission_format.md).
 git clone https://github.com/mQvQ/HEPROBench.git
 cd HEPROBench
 conda env create -f environment.yml
-conda activate heprobench-review
+conda activate heprobench
 ```
 
-For pip installation, install PyTorch/torchvision appropriate for your device
-and the system `libvips` library, then run:
+or, with pip (install PyTorch and torchvision for your device first):
 
 ```bash
 pip install -r requirements-full.txt
 pip install -e .
+pytest
 ```
 
-### 2. Run a method on the real CRC-CODEX demo
+HEX additionally needs MUSK (`pip install "git+https://github.com/lilab-stanford/MUSK.git"`);
+preprocessing needs the packages in `requirements-preprocessing.txt` (VALIS,
+DeepCell/Mesmer and StarDist are optional and only needed for registration and
+segmentation).
 
-The public [CRC-CODEX demo bundle](https://huggingface.co/datasets/u3011706/HEPROBench-CRC-CODEX-review-demo)
-contains 12 deidentified, registered H&E/CODEX patch pairs, four target
-channels, cell-ID masks, and cell annotations. The download script pins the
-dataset revision and verifies file checksums.
+### 2. Demos
+
+| Demo | Command | Data |
+| --- | --- | --- |
+| Evaluation stack on generated predictions | `bash run_evaluation_demo.sh` | synthetic fixture `demo_data/` |
+| Every method: train, infer, validate, evaluate | `bash run_all_method_demos.sh --device cpu` | synthetic fixture |
+| Every method on CRC-CODEX patches | `python scripts/download_crc_codex_demo.py` then `bash run_all_method_demos.sh --config-dir configs/crc_codex_patches_demo --device cuda:0` | 12 CRC-CODEX patch pairs (hosted) |
+| CRC-CODEX regions: methods, evaluation, biological evaluation, preprocessing from raw inputs | `bash run_crc_codex_demo.sh --device cuda:0` | CRC-CODEX demo bundle in `data/crc_codex_demo/` |
+| Clinical analyses | `PYTHON_BIN=python bash run_clinical_demo.sh cpu` | synthetic patients |
+
+The CRC-CODEX demo bundle contains six whole TMA regions (H&E patches,
+normalized CODEX targets of 12 channels, Mesmer cell masks), the published cell
+types and cellular neighborhoods of their cells, a reference cell table of all
+CRC-CODEX cells, and one region as registered raw images for the preprocessing
+demo. It is derived from Schürch et al. (TCIA CRC_FFPE-CODEX_CellNeighs and
+Mendeley Data 10.17632/mpjzbtfgfr.1, CC BY 4.0); its preparation is
+[`scripts/prepare_crc_codex_demo.py`](scripts/prepare_crc_codex_demo.py), and
+`SHA256SUMS` in the bundle lists every file. Demo settings shorten training,
+so demo scores are not benchmark results. See the [demo guide](docs/end_to_end_demo.md).
+
+### 3. Run a benchmark experiment
 
 ```bash
-python scripts/download_crc_codex_reviewer_demo.py
-
-# Train ROSIE, run validation/test inference, and evaluate the predictions.
-bash run_all_method_demos.sh \
-  --config-dir configs/reviewer_demo \
-  --method rosie \
-  --device cuda:0
+python -m heprobench train --config configs/experiments/rosie.json --dry-run
+python -m heprobench train --config configs/experiments/rosie.json --set data.root_dir=/path/to/dataset
+python -m heprobench infer --config configs/experiments/rosie.json
+python -m heprobench evaluate --config configs/experiments/rosie.json --pred-dir <run_dir>/predictions
 ```
 
-Choose an available GPU with `--device`. The demo uses short training runs
-to illustrate the workflow on a small data subset.
-
-To run all ten method configurations, install HEX's additional MUSK dependency
-and omit `--method`:
-
-```bash
-pip install "git+https://github.com/lilab-stanford/MUSK.git"
-bash run_all_method_demos.sh \
-  --config-dir configs/reviewer_demo \
-  --device cuda:0
-```
-
-Demo settings shorten training and reduce some input sizes. MIPHEI-ViT and
-DPT-FM use an unpretrained H0-mini encoder, and HEX skips pretrained MUSK
-weights. Benchmark experiment configurations retain their pretrained-model
-settings and require the corresponding weights and data.
-
-The default demo evaluates image and cell metrics with LPIPS/DISTS and
-computational profiling disabled. See the [demo guide](docs/end_to_end_demo.md)
-for optional evaluation paths, synthetic fixtures, individual commands, and
-generated artifacts.
-
-### 3. Inspect an experiment configuration
-
-```bash
-python -m heprobench train \
-  --config configs/experiments/rosie.json \
-  --dry-run
-```
-
-This prints the resolved native command. Experiment JSONs contain example
-paths: supply the dataset, channel information, and checkpoint locations for
-your experiment before launching training or inference. Pretrained foundation
-models may require provider access or local weights.
-
-See the [CLI reference](docs/unified_cli.md) for overrides and the shared
-train, infer, validate, evaluate, and profile commands.
+Experiment JSONs contain example paths; set the dataset and checkpoint
+locations with `--set` or a small JSON that `extends` the experiment. Gated
+foundation models read `HF_TOKEN` from the environment.
 
 ## Methods
 
-| Method | Configuration name | Formulation |
+| Method | Configuration | Formulation |
 | --- | --- | --- |
-| ROSIE | `rosie` | Context-aggregated regression |
-| HEX | `hex` | Context-aggregated regression with MUSK features and FDS |
-| HistoPlexer | `histoplexer` | Consecutive-section prediction with Gaussian-pyramid and patch-wise contrastive objectives |
-| CUT | `cut` | Contrastive unpaired translation |
-| Pix2Pix | `pix2pix` | Paired conditional GAN |
-| CycleGAN | `cyclegan` | Unpaired cycle-consistent GAN |
-| GigaTIME | `gigatime_original` | Multi-label binary segmentation with probabilities used as virtual stains |
-| GigaTIME-Reg | `gigatime_reg` | Dense regression adaptation |
-| MIPHEI-ViT | `miphei_vit` | Dense regression with a foundation-model encoder |
-| DPT-FM | `dpt_fm` | Frozen pathology encoder with a DPT decoder |
+| Pix2Pix | `pix2pix` | paired conditional GAN |
+| HistoPlexer | `histoplexer` | paired generation with Gaussian pyramid and patch-wise contrastive losses, designed for serial sections |
+| CycleGAN | `cyclegan` | unpaired, cycle-consistent GAN |
+| CUT | `cut` | unpaired, patch-wise contrastive translation |
+| Miphei-ViT | `miphei_vit` | dense regression, H-Optimus-0 encoder with LoRA |
+| GigaTIME | `gigatime_original` | multi-label segmentation (released model, probabilities as intensities) |
+| GigaTIME-Reg | `gigatime_reg` | regression formulation of the GigaTIME network |
+| ROSIE | `rosie` | context-aggregated regression (8 × 8-pixel blocks) |
+| HEX | `hex` | context-aggregated regression with MUSK and feature distribution smoothing (14 × 14-pixel blocks) |
+| DPT-FM | `dpt_fm` | 15 frozen pathology foundation models with a DPT decoder |
 
-HistoPlexer addresses local misalignment between consecutive tissue sections;
-this setting is relevant when interpreting its performance against aligned
-image-translation methods. The two GigaTIME configurations distinguish the
-binary-segmentation formulation from the regression adaptation. Their native
-entrypoints and training objectives are described in the [method notes](docs/methods.md).
+Implementations, objectives and training settings are described in
+[docs/methods.md](docs/methods.md), including the correction of the patch-wise
+contrastive loss of HistoPlexer. Upstream sources and revisions are listed in
+[UPSTREAM.md](UPSTREAM.md).
 
-DPT-FM configurations cover 15 pathology encoders, listed in the
-[encoder registry](methods/pfm/specs.json) and
-[foundation-model configurations](configs/foundation_models). The registry
-records model sources and weight-loading settings.
+## Contributing, license and citation
 
-## Additional workflows
-
-| Task | Entry point | Details |
-| --- | --- | --- |
-| Preprocessing/QC | `python -m heprobench preprocess --config configs/preprocessing/crc_codex.json --dry-run` | [CRC-CODEX reference](docs/preprocessing_crc_codex.md); registration includes manual QC |
-| Evaluation demo | `bash run_evaluation_demo.sh` | [Image, cell, and efficiency evaluation](docs/evaluation.md); uses generated predictions |
-| Clinical demo | `PYTHON_BIN=python bash run_clinical_demo.sh cpu` | [Clinical pipeline](docs/clinical_evaluation.md); uses synthetic feature bags and outcomes |
-
-The clinical pipeline includes virtual-protein feature extraction, feature
-alignment, patient-level splitting, AMIL/MCAT training and inference, and
-survival/classification metrics. H&E and fusion analyses currently take
-precomputed CONCH H&E features as input.
-
-The earlier `run_demo.sh` and YAML method configurations are retained as
-lightweight interface tests using tiny model adapters. Use the JSON workflows
-above to inspect the method-specific implementations.
-
-## Documentation and source provenance
-
-[Data format](docs/data_format.md) · [Submission format](docs/submission_format.md) ·
-[CLI reference](docs/unified_cli.md) · [Demo guide](docs/end_to_end_demo.md) ·
-[Source and license provenance](UPSTREAM.md)
-
-Third-party implementations retain their upstream license terms; see
-[UPSTREAM.md](UPSTREAM.md) for component sources and licensing details.
+New methods and datasets are submitted through the repository; the maintainers
+reproduce the results, validate the predictions and evaluate submitted code on
+the in-house cohorts ([CONTRIBUTING.md](CONTRIBUTING.md)). HEPROBench's own
+code is released under the [MIT license](LICENSE); method implementations keep
+the license of their upstream source ([UPSTREAM.md](UPSTREAM.md)). Please cite
+the article listed in [CITATION.cff](CITATION.cff).

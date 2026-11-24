@@ -1,74 +1,174 @@
-# Benchmark Methods
+# Methods
 
-The formal method registry is `methods/registry.json`. Each registered method
-has its own runner and retained native implementation. The shared CLI does not
-replace a method's model, optimizer, losses, or training loop.
+Each benchmarked method keeps its own implementation under
+`methods/<name>/implementation/` (upstream revisions in
+[UPSTREAM.md](../UPSTREAM.md)). A thin runner (`methods/<name>/runner.py`)
+translates the shared experiment JSON into the method's native command; the
+shared CLI does not replace a method's model, losses or training loop. The
+registry is [`methods/registry.json`](../methods/registry.json), the experiment
+configurations used for the benchmark are in
+[`configs/experiments/`](../configs/experiments).
 
-| Registry name | Paradigm | Native training entrypoint |
-| --- | --- | --- |
-| `rosie` | context-aggregated regression | `methods/rosie/implementation/train_he2sp.py` |
-| `hex` | context-aggregated regression with FDS | `methods/hex/implementation/hex/run_train_dist_sp_fds_paper_norm01.py` |
-| `cut` | unpaired translation | `methods/cut/implementation/train.py` |
-| `pix2pix` | paired conditional GAN | `methods/pytorch_cyclegan_and_pix2pix/implementation/train.py` |
-| `cyclegan` | unpaired cycle-consistent GAN | `methods/pytorch_cyclegan_and_pix2pix/implementation/train.py` |
-| `histoplexer` | paired consecutive-section generation | `methods/histoplexer/implementation/bin/train_imc01.py` or `bin.train_ddp_imc01` |
-| `gigatime_original` | multi-label binary segmentation | `methods/gigatime/implementation/original/scripts/db_train.py` |
-| `gigatime_reg` | dense regression adaptation | `methods/miphei_vit/implementation/hepro/run.py` |
-| `miphei_vit` | dense regression | `methods/miphei_vit/implementation/hepro/run.py` |
-| `dpt_fm` | frozen encoder + DPT dense regression | `methods/miphei_vit/implementation/hepro/run.py` |
+All methods receive the same 256 × 256-pixel H&E patches and the same splits
+and normalized targets. The settings below are those of the CRC-CODEX runs;
+dataset-specific values (channel counts, paths) come from the dataset
+configuration.
 
-## HistoPlexer objective
+## Paired generation
 
-HistoPlexer is designed for prediction between non-aligned consecutive tissue
-sections. Its multiscale Gaussian-pyramid loss tolerates local misalignment,
-while its patch-wise contrastive objective preserves corresponding tissue
-content. These objectives are part of the HistoPlexer trainer and are exposed
-in `configs/experiments/histoplexer.json` as `use_gp`, `w_GP`, and `w_ASP`.
-It should therefore be interpreted as a consecutive-section method, not as a
-generic aligned Pix2Pix baseline.
+### Pix2Pix (`pix2pix`)
 
-## GigaTIME naming
+**Implementation.** `methods/pytorch_cyclegan_and_pix2pix/implementation/train.py`
+(training), `sp_infer.py` (inference). U-Net-256 generator with batch
+normalization and dropout, 3-layer PatchGAN discriminator, vanilla GAN loss and
+L1 loss with weight 100. The H&E image is tiled across the target channel count
+as input (`HE2SPREPEAT` dataset). Adam, learning rate 2 × 10⁻⁴, β₁ 0.5, batch
+16, 100,000 iterations at constant learning rate, last checkpoint. No
+augmentation. Inference runs the generator in evaluation mode.
 
-`gigatime_original` retains the multi-label binary segmentation formulation and
-uses predicted probabilities as virtual stains. `gigatime_reg` is the dense
-regression adaptation evaluated in the existing benchmark. Results and
-checkpoints must use these distinct names.
+### HistoPlexer (`histoplexer`)
 
-## Foundation models
+**Implementation.** `methods/histoplexer/implementation/bin/train_imc01.py`
+(training), `sp_infer.py` (inference), `select_inference_weights.py` (choice of
+inference weights). HistoPlexer was developed for H&E and IMC images of serial
+sections. Besides an adversarial loss it uses a Gaussian pyramid loss (weight
+5) and a patch-wise contrastive (ASP) loss (weight 1) on features of a frozen
+VGG19 encoder, designed to tolerate the displacement between sections; R1
+regularization of the discriminator. The generator, the Gaussian pyramid loss
+and the adversarial losses are those of the upstream implementation; the
+generator keeps its final ReLU.
 
-All 15 pathology encoders use the same comparison protocol: frozen encoder,
-DPT decoder, last four intermediate features (four stages for Swin), 256×256
-benchmark input, dataset-channel-stat normalization, and marker-standard-
-deviation-weighted MSE. See `methods/pfm/specs.json` and
-`configs/foundation_models/`.
+**Correction of the contrastive loss.** In the upstream implementation, the
+VGG features of the generated image used by the patch-wise contrastive loss are
+computed inside `torch.no_grad()`, and the per-channel losses are combined with
+`torch.tensor(...)`; the contrastive loss therefore passes no gradient to the
+generator. In this repository the features of the generated image keep the
+autograd graph (the VGG weights stay frozen, and only the reference features
+are computed without gradients), the per-channel losses are combined with
+`torch.stack`, and the gradients of the feature-sampling network are reset at
+every step (`src/trainers/histoplexer_trainer.py`, `_get_asp_loss` and the
+generator update). Checkpoints store the feature-sampling network so that
+training resumes with its state.
 
-MUSK is not one of the 15 encoders. References to MUSK inside HEX are preserved
-because it is part of that method's internal feature extraction.
+Settings: same input and output size (256 → 256; the upstream code supports
+equal sizes), learning rates 2 × 10⁻³ (generator and feature sampler) and
+1.25 × 10⁻⁴ (discriminator), probabilistic generator updates, seed 96, 100,000
+outer iterations (the generator is updated in about two thirds of them), batch
+1–2 depending on the number of markers (HEMIT: batch 8), checkpoints every
+10,000 iterations. Inference uses the final checkpoint; among the EMA
+generator, the raw generator and the EMA generator with BatchNorm statistics
+re-estimated on 512 training patches, the one with the highest validation
+slide-macro pixel PCC is used (`select_inference_weights.py`).
 
-## Recorded formal defaults
+## Unpaired generation
 
-The formal JSONs retain the key settings used by the benchmark training runs.
-Batch size is per process/GPU; HistoPlexer's formal two-process launch therefore
-has a global batch size of 16.
+### CycleGAN (`cyclegan`)
 
-| Method | Key formal training defaults |
-| --- | --- |
-| ROSIE | batch 8; 128px sampled patches; 16 samples/image; 100k iterations; LR 1e-4; seed 42 |
-| HEX | batch 16; 384px input; 100k iterations; stage-1 83,333; LR 1e-5; FDS enabled |
-| CUT | batch 8; 100k iterations; 50k constant + 50k decay; LR 2e-4; LSGAN + PatchNCE |
-| Pix2Pix | batch 16; 100k iterations; LR 2e-4; UNet-256; vanilla GAN; L1 weight 100 |
-| CycleGAN | batch 16; 100k iterations; LR 2e-4; ResNet-9; LSGAN; cycle weights 10/10 |
-| HistoPlexer | batch 8/process; 2 processes; 100k steps; seed 96; GP weight 5; ASP weight 1; R1 weight 1 |
-| GigaTIME-Original | batch 16; 100 epochs; LR 1e-3; BCE+Dice multi-label binary objective |
-| GigaTIME-Reg | batch 16; 100k steps; LR 2e-4; dense regression objective |
-| MIPHEI-ViT | batch 16; 100k steps; LR 2e-4; H-Optimus-0 + ViTMatte/LoRA |
-| DPT-FM | batch 16; 100k steps; LR 3e-5; frozen encoder + DPT decoder |
+**Implementation.** `methods/pytorch_cyclegan_and_pix2pix/implementation/train.py`
+with `--model cycle_gan`. ResNet-9-block generators with instance
+normalization, PatchGAN discriminators, LSGAN loss, cycle-consistency weights
+10/10, no identity loss, image pool 50. Paired patches are used as two
+unpaired domains (`HE2SP` dataset, 3-channel input). Adam 2 × 10⁻⁴, β₁ 0.5,
+batch 16, 100,000 iterations at constant learning rate, last checkpoint. Where
+training produced non-finite weights, the checkpoint is chosen among the saved
+ones by validation slide-macro pixel PCC
+(`implementation/selection/`).
 
-Dataset-specific channel counts and paths must be changed for a new cohort;
-the optimization and architecture defaults above do not need to be rewritten.
+### CUT (`cut`)
 
-## Legacy demo
+**Implementation.** `methods/cut/implementation/train_ddp.py` (two processes,
+`torchrun`) or `train.py` (one process). CUT mode with identity NCE, PatchNCE
+over layers 0, 4, 8, 12, 16 with 256 patches and temperature 0.07, MLP feature
+sampler, ResNet-9-block generator, PatchGAN discriminator, LSGAN loss. Tiled
+H&E input (`HE2SPREPEAT`). Adam 2 × 10⁻⁴, β₁ 0.5, batch 8 per process,
+100,000 iterations (constant for 50,000, then linear decay), last checkpoint.
 
-The YAML files under `configs/methods/` select tiny adapters used by
-`run_demo.sh`. They are retained for comparison with the first review package
-and are not the formal method-specific implementations above.
+## Dense regression
+
+### Miphei-ViT (`miphei_vit`)
+
+**Implementation.** `methods/miphei_vit/implementation/hepro/run_new_norm.py`
+(training, `src/new_norm_train.py`), `sp_infer.py` (inference). H-Optimus-0
+encoder adapted with LoRA and a ViTMatte-style decoder (`src/generators/mipheivit.py`),
+tanh output on targets scaled to [−0.9, 0.9]. Loss: 50 × channel-weighted MSE
+(weight of channel c proportional to 1/SD_c, minimum 1); no adversarial loss.
+H&E normalized with the H-Optimus-0 statistics in training and inference.
+Adam (β 0.5, 0.999), learning rate 2 × 10⁻⁴ × √batch with 400 warm-up steps,
+constant to half of the run and then linear decay, gradient clipping 1, batch
+16, 16-bit mixed precision, augmentation (crops, flips, coarse dropout,
+brightness/contrast, blur, noise). Up to 100,000 steps with validation every
+epoch, early stopping on the validation loss (patience 10), best validation
+checkpoint.
+
+### GigaTIME (`gigatime_original`) and GigaTIME-Reg (`gigatime_reg`)
+
+`gigatime_original` is the published multi-label segmentation formulation: a
+Nested U-Net predicting one probability map per marker from Otsu-binarized
+targets (Dice and binary cross-entropy losses). The benchmark applies the
+released checkpoint (23 outputs) without training
+(`methods/gigatime/implementation/original/sp_infer_pretrain.py`; 256-pixel
+input, ImageNet normalization, sigmoid probabilities × 255) and scores the
+markers shared with each dataset.
+
+`gigatime_reg` is the regression formulation used in the benchmark: the same
+Nested U-Net architecture (`src/generators/gigatime.py`, upstream
+`scripts/archs.py` with a tanh output) trained with the Miphei-ViT training
+code on normalized intensities with the channel-weighted MSE loss, H&E
+normalized with the dataset RGB statistics, learning rate 2 × 10⁻⁴ × √batch,
+otherwise as Miphei-ViT.
+
+## Context-aggregated regression
+
+### ROSIE (`rosie`)
+
+**Implementation.** `methods/rosie/implementation/train_he2sp.py` (training),
+`sp_infer.py` (inference). ConvNeXt-Small (ImageNet initialization) regressing
+the mean of the central 8 × 8 target pixels of a 128-pixel H&E window resized
+to 224 pixels. Training samples random window centres inside each patch (16
+per patch, 4 patches per batch), flips, ±10° rotation and color jitter; masked
+MSE; Adam 10⁻⁴ with reduction on plateau of the validation R²; 100,000
+iterations, best validation R². Inference slides the window at a stride of 8
+pixels over the field of view (neighbouring patches provide the context), so
+that every pixel receives a prediction; the sampling grid is aligned to pixel
+centres.
+
+### HEX (`hex`)
+
+**Implementation.** `methods/hex/implementation/run.py` →
+`hex/train_dist_sp_fds_paper_norm01.py` (training; model and FDS in
+`hex/official_utils.py`), `infer_eval/infer_official.py` (inference),
+`budget_train.py` (frozen-encoder continuation used for the two largest
+cohorts), `cache_labels.py` (block-mean label cache). MUSK
+(`musk_large_patch16_384`) encoder with marker-specific regression heads and the
+upstream per-marker feature distribution smoothing (FDS: 50 bins, Gaussian
+kernel size 9, σ 2, momentum 0.9; statistics from epoch 0, smoothing from
+epoch 10, off from epoch 50 and always off at validation and inference).
+Validation MSE is logged every 10 epochs. Higher-resolution setting: one value per 14 × 14-pixel block (mean of the
+central 14 × 14 target pixels) from a 224-pixel window resized to 384 pixels.
+Robust adaptive loss, Adam 10⁻⁵ with exponential decay 0.95 per epoch, batch 16,
+120 epochs (the last four encoder layers and the heads for 100 epochs, then the
+heads only for 20), final checkpoint. Inference slides the window at a stride
+of 14 pixels.
+
+## Pathology foundation models (`dpt_fm`)
+
+**Implementation.** The Miphei-ViT training code with `+archs=dpt`
+(`src/generators/dpt.py`, `dpt_blocks.py`). One of 15 frozen encoders
+([`methods/pfm/specs.json`](../methods/pfm/specs.json),
+[`configs/foundation_models/`](../configs/foundation_models)) with a DPT
+decoder that fuses four intermediate feature maps (four stages for Swin) into a
+dense prediction; only the decoder is trained, with the channel-weighted MSE
+loss, learning rate 3 × 10⁻⁵ × √batch, batch 16, early stopping as Miphei-ViT.
+Training normalizes H&E with ImageNet statistics (H-Optimus statistics for
+H-Optimus-0 and H0-mini). The normalization at inference is set by
+`inference_normalization`: `as_run` (default; the dataset RGB statistics, as in
+the benchmark runs) or `training` (the training statistics).
+
+MUSK is not one of the 15 encoders; it is part of HEX.
+
+## Demo adapters
+
+`configs/demo/` shortens training and reduces input sizes so that every method
+runs on CPU on the synthetic fixture; `configs/crc_codex_demo/` runs the same
+implementations on the CRC-CODEX demo. The YAML files under `configs/methods/`
+select tiny adapters used only by `run_demo.sh`.

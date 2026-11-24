@@ -10,7 +10,7 @@ from methods.runner_utils import load_config, parser, run_dir
 
 
 def main() -> int:
-    args = parser("HEPROBench adapter for MIPHEI-ViT").parse_args()
+    args = parser("HEPROBench adapter for Miphei-ViT").parse_args()
     config, source = load_config(args.config)
     return run_hepro(
         config=config,

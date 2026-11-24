@@ -1,0 +1,22 @@
+{
+  "extends": [
+    "../demo/miphei_vit.json",
+    "_data.json"
+  ],
+  "train": {
+    "max_steps": 2000,
+    "batch_size": 8,
+    "num_workers": 2,
+    "precision": "16-mixed"
+  },
+  "inference": {
+    "batch_size": 8,
+    "num_workers": 2
+  },
+  "model": {
+    "checkpoint_dir": "../../outputs/crc_codex_demo/miphei_vit/checkpoint"
+  },
+  "output": {
+    "run_dir": "../../outputs/crc_codex_demo/miphei_vit"
+  }
+}

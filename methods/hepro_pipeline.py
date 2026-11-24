@@ -1,4 +1,4 @@
-"""Adapter shared by MIPHEI-ViT, GigaTIME-Reg, and DPT+FM."""
+"""Adapter shared by Miphei-ViT, GigaTIME-Reg, and DPT+FM."""
 
 from __future__ import annotations
 
@@ -101,7 +101,7 @@ def run_hepro(
         )
         return emit_or_run(command, cwd=IMPLEMENTATION, dry_run=dry_run, native_config=native_path)
 
-    names = {"miphei_vit": "MIPHEI-ViT", "gigatime_reg": "GigaTIME-Reg", "dpt_fm": f"DPT-{encoder}"}
+    names = {"miphei_vit": "Miphei-ViT", "gigatime_reg": "GigaTIME-Reg", "dpt_fm": f"DPT-{encoder}"}
     payload, _ = inference_payload(config, source, method_name=names[variant])
     set_default(payload, "checkpoint_dir", str(destination / "checkpoint"))
     dataset_config = payload.pop("dataset_config", None)

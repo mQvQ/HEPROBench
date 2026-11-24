@@ -53,7 +53,7 @@ DEMO_METHODS = (
     DemoMethod(
         "miphei_vit",
         "configs/demo/miphei_vit.json",
-        "MIPHEI-ViT",
+        "Miphei-ViT",
         ("checkpoint/config.yaml", "checkpoint/model.weights.ckpt"),
     ),
     DemoMethod(
@@ -117,7 +117,7 @@ def _parse_args() -> argparse.Namespace:
         "--config-dir",
         type=Path,
         default=None,
-        help="Directory containing the same demo JSON filenames, for example configs/reviewer_demo",
+        help="Directory containing the same demo JSON filenames, for example configs/crc_codex_patches_demo",
     )
     parser.add_argument(
         "--summary",

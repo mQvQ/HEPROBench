@@ -1,0 +1,9 @@
+{
+  "extends": ["../demo/hex.json", "_data.json"],
+  "model": {
+    "checkpoint_path": "../../outputs/crc_codex_patches_demo/hex/checkpoints/checkpoint_step_1.pth"
+  },
+  "output": {
+    "run_dir": "../../outputs/crc_codex_patches_demo/hex"
+  }
+}

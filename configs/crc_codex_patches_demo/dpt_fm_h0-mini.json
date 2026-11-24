@@ -1,0 +1,9 @@
+{
+  "extends": ["../demo/dpt_fm_h0-mini.json", "_data.json"],
+  "model": {
+    "checkpoint_dir": "../../outputs/crc_codex_patches_demo/dpt_fm/h0-mini/checkpoint"
+  },
+  "output": {
+    "run_dir": "../../outputs/crc_codex_patches_demo/dpt_fm/h0-mini"
+  }
+}

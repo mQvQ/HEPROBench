@@ -8,7 +8,7 @@ outputs/*
 !outputs/.gitkeep
 
 # Local raw data and study manifests may belong to controlled cohorts.
-# Reviewer data are distributed separately and must never be committed here.
+# Demo data are distributed separately and are not committed.
 /data/
 /reviewer_data/
 

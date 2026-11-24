@@ -5,12 +5,12 @@
   },
   "predictions": {
     "miphei_vit": {
-      "cells": "../../outputs/crc_codex_demo/miphei_vit/predictions/test/cell_metrics/cell_values_test.csv",
-      "readout": "../../outputs/crc_codex_demo/miphei_vit/predictions/test/cell_metrics/cell_xgb_predictions_test.csv"
+      "cells": "../../outputs/crc_codex_demo/miphei_vit/predictions/Miphei-ViT/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/miphei_vit/predictions/Miphei-ViT/test/cell_metrics/cell_xgb_predictions_test.csv"
     },
     "pix2pix": {
-      "cells": "../../outputs/crc_codex_demo/pix2pix/predictions/test/cell_metrics/cell_values_test.csv",
-      "readout": "../../outputs/crc_codex_demo/pix2pix/predictions/test/cell_metrics/cell_xgb_predictions_test.csv"
+      "cells": "../../outputs/crc_codex_demo/pix2pix/predictions/pix2pix/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/pix2pix/predictions/pix2pix/test/cell_metrics/cell_xgb_predictions_test.csv"
     }
   },
   "cell_types": {

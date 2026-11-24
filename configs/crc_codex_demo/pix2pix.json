@@ -4,8 +4,8 @@
     "_data.json"
   ],
   "train": {
-    "batch_size": 4,
-    "n_iters": 500,
+    "batch_size": 8,
+    "n_iters": 2000,
     "n_iters_decay": 0
   },
   "output": {

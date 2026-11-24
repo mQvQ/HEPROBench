@@ -1,4 +1,4 @@
-# Native train-to-evaluation demo
+# Demos
 
 The native demo matrix verifies that every registered method can use the same
 external workflow:
@@ -12,48 +12,57 @@ JSON config
   -> image, slide-macro, and cell evaluation
 ```
 
-Two interchangeable data layers are available. The committed synthetic
-fixture is intended for fast regression testing. The recommended reviewer
-path uses a separately hosted, deidentified real CRC-CODEX subset. Both use
-short training runs to exercise the software workflow.
+Three data layers use the same configurations and commands:
 
-## Real CRC-CODEX reviewer data
+| Data | Configurations | Content |
+| --- | --- | --- |
+| `demo_data/` (in the repository) | `configs/demo/` | synthetic fixture for fast tests |
+| `data/crc_codex_patches/` | `configs/crc_codex_patches_demo/` | 12 CRC-CODEX patch pairs, 4 channels, masks and cell table (hosted, checksummed) |
+| `data/crc_codex_demo/` | `configs/crc_codex_demo/` | six whole CRC-CODEX regions with 12 channels, published cell types and neighborhoods, a reference cell table of all regions, and one region as registered raw images |
 
-Download and checksum the public bundle:
+All demo settings shorten training; demo scores are not benchmark results.
 
-```bash
-python scripts/download_crc_codex_reviewer_demo.py
-```
-
-This resolves the immutable Hugging Face revision
-`442b41a1c7794993508558c899361b98d52e2879` into
-`reviewer_data/crc_codex/`. It contains four train, four validation, and four
-test patches across two anonymous FOVs per split, with four target channels,
-Mesmer masks, and cell annotations. Run all methods against it with:
+## CRC-CODEX patches
 
 ```bash
-bash run_all_method_demos.sh \
-  --device cuda:0 \
-  --config-dir configs/reviewer_demo
+python scripts/download_crc_codex_demo.py          # pinned revision, checks SHA256SUMS
+bash run_all_method_demos.sh --config-dir configs/crc_codex_patches_demo --device cuda:0
 ```
 
-Outputs are isolated under `outputs/reviewer_demo/`; the synthetic fixture and
-its configs remain unchanged.
+Outputs are written under `outputs/crc_codex_patches_demo/`.
+(`configs/reviewer_demo` and `scripts/download_crc_codex_reviewer_demo.py`
+remain as aliases.)
+
+## CRC-CODEX regions
+
+Place the demo bundle in `data/crc_codex_demo/` (or set
+`HEPROBENCH_CRC_CODEX_DEMO`) and run
+
+```bash
+bash run_crc_codex_demo.sh --device cuda:0                     # Pix2Pix and Miphei-ViT
+bash run_crc_codex_demo.sh --device cuda:0 --method rosie      # any registered method with a config in configs/crc_codex_demo/
+```
+
+The script checks every file against the bundle's `SHA256SUMS`, trains and
+evaluates the selected methods, runs the [biological evaluation](biological_evaluation.md)
+on their predicted test cells (`configs/crc_codex_demo/biology.json`), and
+processes the raw region with `configs/crc_codex_demo/preprocessing.json`;
+`scripts/verify_crc_codex_demo_preprocessing.py` then compares the produced
+normalized tiles, patch QC values and cell means with the benchmark values
+stored in the bundle. The bundle is built from the benchmark data by
+`scripts/prepare_crc_codex_demo.py`.
 
 ## Environment
 
-Create the documented environment and install the upstream MUSK package used
-internally by HEX:
-
 ```bash
 conda env create -f environment.yml
-conda activate heprobench-review
-pip install "git+https://github.com/lilab-stanford/MUSK.git"
+conda activate heprobench
+pip install "git+https://github.com/lilab-stanford/MUSK.git"   # HEX only
 ```
 
-MUSK is not a standalone HEPROBench method or a DPT-FM encoder. HEX imports it
-as part of the original HEX architecture. The HEX demo disables pretrained
-MUSK weight download but still exercises the architecture and training logic.
+MUSK is part of the HEX architecture, not a separate method or DPT-FM
+encoder. The HEX demo builds the model without pretrained MUSK weights; the
+HistoPlexer demo builds its frozen VGG19 without downloading weights.
 
 ## Run all methods
 
@@ -72,13 +81,13 @@ The command sequentially runs the following JSONs:
 | Pix2Pix | `configs/demo/pix2pix.json` | `pix2pix` |
 | CycleGAN | `configs/demo/cyclegan.json` | `cyclegan` |
 | HistoPlexer | `configs/demo/histoplexer.json` | `HistoPlexer` |
-| GigaTIME original | `configs/demo/gigatime_original.json` | `GigaTIME-Original` |
+| GigaTIME | `configs/demo/gigatime_original.json` | `GigaTIME-Original` |
 | GigaTIME regression | `configs/demo/gigatime_reg.json` | `GigaTIME-Reg` |
-| MIPHEI-ViT | `configs/demo/miphei_vit.json` | `MIPHEI-ViT` |
+| Miphei-ViT | `configs/demo/miphei_vit.json` | `Miphei-ViT` |
 | DPT-FM H0-mini | `configs/demo/dpt_fm_h0-mini.json` | `DPT-h0-mini` |
 | HEX | `configs/demo/hex.json` | `HEX` |
 
-Passing `--config-dir configs/reviewer_demo` selects the corresponding JSONs
+Passing `--config-dir configs/crc_codex_patches_demo` selects the corresponding JSONs
 under that directory while retaining the same method order and artifact
 checks. The normal default remains `configs/demo` for offline synthetic tests.
 
@@ -103,7 +112,7 @@ bash run_all_method_demos.sh --device cuda:0 --profile
 corresponding evaluation summary. It is hardware-dependent and substantially
 slower than the default smoke matrix.
 
-One method can be selected while developing or reviewing an implementation:
+One method can be selected while developing an implementation:
 
 ```bash
 bash run_all_method_demos.sh --device cuda:0 --method rosie

@@ -1,6 +1,6 @@
 method:
   name: miphei_vit
-  display_name: MIPHEI-ViT
+  display_name: Miphei-ViT
   description: H-Optimus-0 encoder with a ViTMatte-style decoder.
   encoder_name: hoptimus0
   width: 16

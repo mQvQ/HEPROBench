@@ -1,0 +1,9 @@
+{
+  "extends": ["../demo/miphei_vit.json", "_data.json"],
+  "model": {
+    "checkpoint_dir": "../../outputs/crc_codex_patches_demo/miphei_vit/checkpoint"
+  },
+  "output": {
+    "run_dir": "../../outputs/crc_codex_patches_demo/miphei_vit"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "extends": ["../demo/rosie.json", "_data.json"],
+  "model": {
+    "checkpoint_path": "../../outputs/crc_codex_patches_demo/rosie/checkpoints/rosie-demo/latest_model.pth"
+  },
+  "output": {
+    "run_dir": "../../outputs/crc_codex_patches_demo/rosie",
+    "run_name": "rosie-demo"
+  }
+}

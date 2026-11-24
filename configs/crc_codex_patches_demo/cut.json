@@ -1,0 +1,15 @@
+{
+  "extends": ["../demo/cut.json", "_data.json"],
+  "output": {
+    "run_dir": "../../outputs/crc_codex_patches_demo/cut",
+    "run_name": "cut-demo"
+  },
+  "native": {
+    "infer": {
+      "config": {
+        "checkpoints_dir": "../../outputs/crc_codex_patches_demo/cut/checkpoints",
+        "name": "cut-demo"
+      }
+    }
+  }
+}

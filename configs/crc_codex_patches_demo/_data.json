@@ -1,0 +1,28 @@
+{
+  "data": {
+    "slide_dataframe_path": null,
+    "train_dataframe_path": "../../data/crc_codex_patches/splits/train.csv",
+    "val_dataframe_path": "../../data/crc_codex_patches/splits/valid.csv",
+    "test_dataframe_path": "../../data/crc_codex_patches/splits/test.csv",
+    "train_csv": "../../data/crc_codex_patches/splits/train.csv",
+    "val_csv": "../../data/crc_codex_patches/splits/valid.csv",
+    "test_csv": "../../data/crc_codex_patches/splits/test.csv",
+    "csv_path": "../../data/crc_codex_patches/splits/{split}.csv",
+    "root_dir": "../../data/crc_codex_patches",
+    "src_folder": "../../data/crc_codex_patches",
+    "tgt_folder": "../../data/crc_codex_patches",
+    "split": "../../data/crc_codex_patches/splits/train.csv",
+    "channel_stats_path": "../../data/crc_codex_patches/channel_stats.json",
+    "channel_names_file": "../../data/crc_codex_patches/channel_names.json",
+    "targ_channel_names": ["DAPI", "CD3", "CD20", "PanCK"],
+    "cohort": "crc-codex-patches-demo"
+  },
+  "evaluation": {
+    "cell": {
+      "annotations_csv": "../../data/crc_codex_patches/cell_annotations.csv"
+    },
+    "efficiency": {
+      "protocol": "crc-codex-patches-demo"
+    }
+  }
+}
