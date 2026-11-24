@@ -107,6 +107,9 @@ def dispatch_method_task(
         "dry_run": bool(dry_run),
     }
     env = os.environ.copy()
+    # Method entry points import heprobench; make this copy importable when it is not installed.
+    framework_root = str(Path(__file__).resolve().parents[1])
+    env["PYTHONPATH"] = os.pathsep.join(part for part in (framework_root, env.get("PYTHONPATH", "")) if part)
     env.update(
         {
             "HEPROBENCH_METHOD": method.name,

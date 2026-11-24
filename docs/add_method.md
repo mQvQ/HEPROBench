@@ -23,7 +23,9 @@ print the native command it would run and exit. The resolved configuration is
 the user's experiment JSON after `extends`, CLI overrides and `--set` values;
 relative paths in it refer to the user's file, whose path is stored in
 `_heprobench.source_config`. Environment variables `HEPROBENCH_METHOD`,
-`HEPROBENCH_TASK` and `HEPROBENCH_RUN_DIR` are set. The runners of the
+`HEPROBENCH_TASK` and `HEPROBENCH_RUN_DIR` are set, and `PYTHONPATH` starts
+with the directory of the `heprobench` package that dispatched the task, so the
+runner can import it without an installation. The runners of the
 benchmarked methods (`methods/<name>/runner.py`) show how a native command line
 is built from the JSON (`methods/runner_utils.py`).
 
