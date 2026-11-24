@@ -57,7 +57,7 @@ bash run_crc_codex_demo.sh --device cuda:0 --method rosie        # any of the te
 Method names: `pix2pix`, `histoplexer`, `cyclegan`, `cut`, `miphei_vit`,
 `gigatime_original`, `gigatime_reg`, `rosie`, `hex`, `dpt_fm`. The script
 downloads the demo bundle to `data/crc_codex_demo/` if it is missing
-(`python scripts/download_crc_codex_demo.py --regions` does only the download)
+(`python scripts/download_crc_codex_demo.py` does only the download)
 and checks every file against its `SHA256SUMS`.
 
 Success:
@@ -96,6 +96,8 @@ Success: exit status 0 and the last line `Clinical demo complete: outputs/clinic
   without pretrained encoder weights, and DPT-FM uses the openly available
   CTransPath encoder. Do not ask for or store a token unless the user wants to
   run with gated weights.
+- The download of the demo bundle needs no account; the Hugging Face warning
+  about unauthenticated requests is harmless.
 - First runs download open weights: VGG19 (548 MB, HistoPlexer), ConvNeXt-Small
   (ROSIE) and CTransPath (DPT-FM). Without internet access these methods fail.
 - In a copy without `.git`, the Miphei-ViT, GigaTIME-Reg and DPT-FM training

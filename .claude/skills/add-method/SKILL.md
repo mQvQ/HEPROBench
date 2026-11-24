@@ -20,7 +20,7 @@ Work through the steps in order and tell the user briefly what you do at each.
 - The repository must be installed (`AGENTS.md`, Setup) and
   `python -m pytest -q` must pass.
 - The demo bundle must be at `data/crc_codex_demo/`. If it is missing, run
-  `python scripts/download_crc_codex_demo.py --regions`.
+  `python scripts/download_crc_codex_demo.py`.
 - Pick the device as in `AGENTS.md` (an idle GPU, or `cpu`).
 
 ## 2. Inspect the user's code

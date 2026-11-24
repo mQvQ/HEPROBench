@@ -29,7 +29,7 @@ done
 if [ -d "$bundle" ]; then
   "$python_bin" scripts/download_crc_codex_demo.py --verify "$bundle"
 else
-  "$python_bin" scripts/download_crc_codex_demo.py --regions
+  "$python_bin" scripts/download_crc_codex_demo.py
 fi
 
 # 1. Methods: train, valid/test inference, submission validation, image and cell evaluation.
