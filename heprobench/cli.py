@@ -124,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help=(
             "Stage to run; repeat for multiple stages. Choices: all, prepare-outcomes, "
-            "extract-features, align-features, make-splits, train, infer, evaluate"
+            "extract-features, extract-he-features, align-features, make-splits, train, infer, evaluate"
         ),
     )
     p.add_argument("--device", default=None, help="Runtime device override, e.g. cuda:0")
@@ -137,6 +137,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override an arbitrary JSON value using a dotted key; may be repeated",
     )
     p.add_argument("--dry-run", action="store_true", help="Resolve and print the clinical stage plan")
+
+    p = sub.add_parser("biology", help="Biological evaluation: cell types, neighborhoods, enrichment, spatial statistics, scale")
+    p.add_argument("--config", required=True)
+    p.add_argument("--stage", action="append", default=[], help="all, celltypes, enrichment, spatial, scale; may be repeated")
+    p.add_argument("--output-dir", default=None)
+    p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
+    p.add_argument("--dry-run", action="store_true")
+
+    p = sub.add_parser("rank", help="Overview score and ranks from a long results table")
+    p.add_argument("--table", required=True, help="CSV with columns method,dataset,metric,value")
+    p.add_argument("--ood-table", default=None, help="Optional CSV with columns method,target,ssim,lpips,cell_auroc")
+    p.add_argument("--output", required=True)
+
+    p = sub.add_parser(
+        "clinical-analysis",
+        help="Paired C-index comparison, interpretable Cox model and calibration",
+    )
+    p.add_argument("--config", required=True)
+    p.add_argument("--stage", action="append", default=[], help="all, compare, cox, calibration; may be repeated")
+    p.add_argument("--output-dir", default=None)
+    p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
+    p.add_argument("--dry-run", action="store_true")
+
+    p = sub.add_parser("molecular", help="Molecular consistency of virtual markers with TCGA reference data")
+    p.add_argument("--config", required=True)
 
     return parser
 
@@ -294,5 +319,23 @@ def main(argv: list[str] | None = None) -> None:
                 dry_run=args.dry_run,
             )
         )
+    elif args.command == "biology":
+        from .biology.pipeline import run_biology
+
+        _print_json(run_biology(args.config, stages=args.stage or ["all"], output_dir=args.output_dir,
+                                overrides=args.set, dry_run=args.dry_run))
+    elif args.command == "rank":
+        from .ranking import main as rank_main
+
+        rank_main(["--table", args.table, "--output", args.output] + (["--ood-table", args.ood_table] if args.ood_table else []))
+    elif args.command == "clinical-analysis":
+        from .clinical_analysis import run_clinical_analysis
+
+        _print_json(run_clinical_analysis(args.config, stages=args.stage or ["all"], output_dir=args.output_dir,
+                                          overrides=args.set, dry_run=args.dry_run))
+    elif args.command == "molecular":
+        from .clinical_molecular import main as molecular_main
+
+        molecular_main(["--config", args.config])
     else:
         parser.error(f"Unknown command: {args.command}")
