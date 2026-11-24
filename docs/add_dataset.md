@@ -12,7 +12,8 @@ validates a method on it.
 Raw inputs are one H&E image and one multiplexed image (channels last) per
 field of view (TMA core or region), and a slide manifest. The preprocessing
 pipeline ([Preprocessing](preprocessing.md)) registers H&E to the multiplexed
-image, normalizes the channels, tiles the fields of view, applies the patch
+image (an optional overlay step, `registration_qc.enabled`, supports visual
+inspection), normalizes the channels, tiles the fields of view, applies the patch
 quality filters, segments cells, measures cell intensities and fits the
 positivity labels. Its configuration has two parts:
 
@@ -20,13 +21,13 @@ positivity labels. Its configuration has two parts:
   settings of every stage (template: `_dataset_base.json`, complete example:
   `crc_codex.json`);
 - `configs/preprocessing/<dataset>_channels.json`: the channel names in target
-  order and the raw channel index of each, the nuclear channel and the
-  channels of the cell-boundary image.
+  order. The raw channel index of each target channel
+  (`tiling.retained_channel_indices`), the nuclear channel for patch QC and the
+  segmentation channels are settings of the dataset JSON.
 
 ```bash
 python -m heprobench preprocess --config configs/preprocessing/<dataset>.json --dry-run
-python -m heprobench preprocess --config configs/preprocessing/<dataset>.json --stage split --stage register --stage registration-qc
-# inspect registration_qc/registration_qc.csv and accept or reject each field of view
+python -m heprobench preprocess --config configs/preprocessing/<dataset>.json --stage split --stage register
 python -m heprobench preprocess --config configs/preprocessing/<dataset>.json --stage all
 ```
 

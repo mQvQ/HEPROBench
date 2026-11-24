@@ -1,0 +1,16 @@
+{
+  "schema_version": "heprobench_wsi_patches_v1",
+  "slides": "../../data/tcga/slides.csv",
+  "output_dir": "../../data/tcga/patches_mpp050",
+  "centres": null,
+  "target_mpp": 0.5,
+  "patch_size": 256,
+  "n_patches": 512,
+  "grid_um": 128.0,
+  "thumbnail_um": 8.0,
+  "tissue_fraction_min": 0.5,
+  "isotropy_tolerance": 0.005,
+  "jpeg_quality": 95,
+  "min_patches_per_slide": 1,
+  "patient_id_length": 12
+}

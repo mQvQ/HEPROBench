@@ -1,0 +1,42 @@
+{
+  "extends": "../preprocessing/crc_codex.json",
+  "dataset": {
+    "name": "CRC-CODEX demo region",
+    "root_dir": "../../data/crc_codex_demo/raw",
+    "channel_names_file": null,
+    "channel_names": ["HOECHST2", "DRAQ5", "Na-K-ATPase", "CD3", "CD20", "CD45", "CD68", "Cytokeratin"],
+    "channel_count": 8,
+    "discover": {
+      "he_filename": "he_registered.ome.tiff",
+      "target_filename": "codex_raw_subset.tif"
+    }
+  },
+  "split": {
+    "assignments_file": "../preprocessing/templates/crc_codex_case_splits.csv",
+    "assignments_key_column": "region"
+  },
+  "registration": {
+    "method": "pre_registered"
+  },
+  "tiling": {
+    "fov_definition": "one TMA core (registered H&E and an 8-channel subset of the raw CODEX hyperstack)",
+    "raw_channel_count": 8,
+    "retained_channel_indices": [0, 1, 2, 3, 4, 5, 6, 7],
+    "he_encoding": {"library": "pyvips", "quality": null, "fallback_library": "pil", "fallback_quality": 75}
+  },
+  "normalization": {
+    "quantiles_file": "reference.json",
+    "quantiles_key": "quantiles_99.9"
+  },
+  "segmentation": {
+    "method": "auto",
+    "masks_dir": "../masks",
+    "mask_filename": "{sample_id}_patch_{fov_row:03d}_{fov_col:03d}.npy"
+  },
+  "pipeline": {
+    "stages": ["split", "register", "tile", "normalize", "patch-qc", "segment", "cell-extract", "gate"]
+  },
+  "output": {
+    "root_dir": "../../outputs/crc_codex_demo/preprocessing"
+  }
+}

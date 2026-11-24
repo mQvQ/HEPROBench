@@ -14,19 +14,35 @@
       "manifest_policy": "deidentified_ids_only"
     }
   },
-  "reproduction": {
-    "status": "pending_source_audit",
-    "evidence": "Panel, scenario, FOV protocol, and benchmark-wide QC are known; exact source preprocessing settings must be audited before paper-result reproduction is claimed."
+  "split": {
+    "group_column": "group_id"
   },
-  "registration_qc": {
-    "raw_nuclear_channel": "DAPI",
-    "raw_nuclear_channel_index": 0
+  "registration": {
+    "reference_modality": "H&E",
+    "align_to_reference": true,
+    "he_resample": {
+      "source_mpp_column": "he_mpp",
+      "target_mpp_column": "multiplex_mpp",
+      "shape_rounding": "floor_divide",
+      "jpeg_quality": 90
+    }
   },
   "tiling": {
-    "fov_definition": "non-overlapping 2048x2048 WSI region",
-    "fov_size_px": 2048,
+    "fov_definition": "2048x2048 tissue regions listed in the manifest (region_y_px, region_x_px)",
+    "region_size_px": 2048,
     "raw_channel_count": 17,
-    "retained_channel_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    "retained_channel_indices": [
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      16
+    ],
+    "he_encoding": {
+      "library": "cv2",
+      "quality": 95,
+      "region_jpeg_quality": 100
+    }
+  },
+  "normalization": {
+    "fit_unit": "fov"
   },
   "patch_qc": {
     "nuclear_channel": "DAPI"
@@ -34,10 +50,9 @@
   "segmentation": {
     "nuclear_channel": "DAPI",
     "boundary_channels": [
-      "CD3e", "CD56", "Pan-Cytokeratin", "CD4", "CD34", "SMA", "CD163", "CD11c", "MPO", "CD68", "HLA-DR"
+      "HLA-A"
     ],
-    "image_mpp": null,
-    "parameter_status": "requires_source_audit"
+    "image_mpp": null
   },
   "output": {
     "root_dir": "../../outputs/preprocessing/spatch_codex"

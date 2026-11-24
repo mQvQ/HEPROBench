@@ -113,6 +113,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--dry-run", action="store_true", help="Resolve and print the stage plan without writing files")
 
+    for name, help_text in (
+        ("wsi-patches", "Cut 0.5 um/px H&E patches from whole-slide images for the clinical analyses"),
+        ("cell-features", "Slide tables of interpretable cell, grid and pixel features of virtual images"),
+        ("calibrate-gates", "Fit positivity gates of a method on development patches"),
+    ):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("--config", required=True)
+        p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                       help="Override an arbitrary JSON value using a dotted key; may be repeated")
+        p.add_argument("--dry-run", action="store_true", help="Resolve and print the plan without reading images")
+
     p = sub.add_parser(
         "clinical",
         help="Run the JSON-driven downstream clinical survival/classification pipeline",
@@ -306,6 +317,18 @@ def main(argv: list[str] | None = None) -> None:
                 dry_run=args.dry_run,
             )
         )
+    elif args.command == "wsi-patches":
+        from .wsi import run_wsi_patches
+
+        _print_json(run_wsi_patches(args.config, overrides=args.set, dry_run=args.dry_run))
+    elif args.command == "cell-features":
+        from .clinical_cells import run_cell_features
+
+        _print_json(run_cell_features(args.config, overrides=args.set, dry_run=args.dry_run))
+    elif args.command == "calibrate-gates":
+        from .clinical_cells import run_calibrate_gates
+
+        _print_json(run_calibrate_gates(args.config, overrides=args.set, dry_run=args.dry_run))
     elif args.command == "clinical":
         from .clinical_pipeline import run_clinical_pipeline
 

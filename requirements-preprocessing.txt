@@ -5,7 +5,16 @@ tdigest>=0.5.2
 opencv-python-headless>=4.9
 valis-wsi>=1.1,<2
 
-# Mesmer is needed only for the `segment` stage. DeepCell/TensorFlow support is
-# Python/CUDA specific, so install a compatible DeepCell 0.12 environment when
-# it cannot coexist with the VALIS environment.
+# H&E tile writer of the CRC-CODEX, MT-CODEX and NSCLC-IMC settings
+# (tiling.he_encoding.library = "pyvips"; needs the libvips system library).
+pyvips>=2.2
+
+# Mesmer is needed only for the `segment` stage with segmentation.method = "mesmer".
+# DeepCell/TensorFlow support is Python/CUDA specific, so install a compatible
+# DeepCell 0.12 environment when it cannot coexist with the VALIS environment.
 deepcell>=0.12,<1
+
+# Optional, for the whole-slide commands of the clinical analyses
+# (`wsi-patches`, `cell-features`, `calibrate-gates`):
+#   openslide-python>=1.3 openslide-bin   whole-slide reading
+#   stardist>=0.9 tensorflow              nuclei (StarDist 2D_versatile_he)

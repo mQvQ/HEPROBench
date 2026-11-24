@@ -1,0 +1,56 @@
+{
+  "schema_version": "heprobench_gate_calibration_v1",
+  "channels": [
+    "DAPI",
+    "CD8A",
+    "PD-L1",
+    "CD66B",
+    "CD163",
+    "CD68",
+    "CD3",
+    "PD-1",
+    "FOXP3",
+    "CD20",
+    "PANCK"
+  ],
+  "development_patches": "../../outputs/tcga/gates/development_patches.h5",
+  "development": {
+    "split_csv": "../../outputs/preprocessing/stad_mihc/splits/valid.csv",
+    "data_root": "../../outputs/preprocessing/stad_mihc",
+    "group_column": "sample_id",
+    "per_group": 16
+  },
+  "development_predictions": "../../outputs/tcga/gates/miphei_vit_development_predictions.h5",
+  "nuclei": {
+    "source": "stardist",
+    "model": "2D_versatile_he",
+    "normalize_percentiles": [
+      1,
+      99.8
+    ]
+  },
+  "mpp": 0.345,
+  "units": [
+    "pixel",
+    "grid",
+    "cell"
+  ],
+  "pixels_per_patch": 512,
+  "pixel_sampling_seed": 20261020,
+  "gmm": {
+    "seed": 20261020,
+    "n_init": 3,
+    "reg_covar": 0.0001
+  },
+  "eligibility": {
+    "separation_min": 1.5,
+    "weight_min": 0.01,
+    "min_positive": 100,
+    "min_negative": 100,
+    "max_prevalence_difference": 0.05
+  },
+  "exclude_markers": [
+    "DAPI"
+  ],
+  "output": "../../outputs/tcga/gates/miphei_vit_gates.json"
+}

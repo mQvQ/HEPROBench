@@ -14,28 +14,27 @@
       "manifest_policy": "deidentified_ids_only"
     }
   },
-  "reproduction": {
-    "status": "partially_verified",
-    "evidence": "Channel panel, normalization, QC, and cell aggregation were cross-checked; Mesmer boundary/Mpp settings require source-log confirmation."
+  "split": {
+    "group_column": "group_id"
   },
-  "registration_qc": {
-    "raw_nuclear_channel": "DAPI",
-    "raw_nuclear_channel_index": 0
+  "registration": {
+    "method": "pre_registered"
   },
   "tiling": {
-    "fov_definition": "non-overlapping 2048x2048 WSI region",
-    "fov_size_px": 2048,
+    "fov_definition": "one supplied registered 2048x2048 region",
+    "edge_tiles": "drop",
     "raw_channel_count": 7,
-    "retained_channel_indices": [0, 1, 2, 3, 4, 5, 6]
+    "retained_channel_indices": [0, 1, 2, 3, 4, 5, 6],
+    "he_encoding": {
+      "library": "cv2",
+      "quality": 95
+    }
   },
   "patch_qc": {
     "nuclear_channel": "DAPI"
   },
   "segmentation": {
-    "nuclear_channel": "DAPI",
-    "boundary_channels": ["CD3", "CD4", "CD20", "PANCK", "CD8"],
-    "image_mpp": null,
-    "parameter_status": "requires_source_log_confirmation"
+    "method": "fov_masks"
   },
   "output": {
     "root_dir": "../../outputs/preprocessing/crc_mihc_p1"

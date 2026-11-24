@@ -10,7 +10,10 @@
       "he_path": "he_path",
       "target_path": "target_path",
       "origin_y_px": "origin_y_px",
-      "origin_x_px": "origin_x_px"
+      "origin_x_px": "origin_x_px",
+      "region_y_px": "region_y_px",
+      "region_x_px": "region_x_px",
+      "mask_path": "mask_path"
     },
     "access": {
       "data_in_repository": false,
@@ -19,8 +22,11 @@
   },
   "split": {
     "group_column": "group_id",
+    "group_pattern": null,
+    "group_order": "first_appearance",
     "split_column": "split",
     "reuse_existing": true,
+    "assignments_file": null,
     "ratios": {
       "train": 0.7,
       "valid": 0.1,
@@ -31,62 +37,67 @@
   "registration": {
     "method": "valis",
     "reference_modality": "multiplex",
-    "moving_modality": "H&E",
     "align_to_reference": true,
-    "non_rigid": true,
+    "non_rigid": null,
     "crop": "reference",
     "level": 0,
     "quality": 85,
+    "he_resample": null,
     "skip_existing": true
   },
   "registration_qc": {
-    "enabled": true,
-    "he_reference": "inverse_red",
-    "thumbnail_max_side": 1024,
-    "require_manual_acceptance": true
+    "enabled": false,
+    "raw_nuclear_channel_index": 0,
+    "thumbnail_max_side": 1024
   },
   "tiling": {
     "patch_size": 256,
     "stride": 256,
-    "target_channel_axis": "auto"
+    "edge_tiles": "pad",
+    "fov_size_px": null,
+    "target_channel_axis": "auto",
+    "he_encoding": {
+      "library": "pil",
+      "quality": 75
+    }
   },
   "normalization": {
+    "transform": "log1p_quantile",
     "fit_split": "train",
+    "fit_unit": "patch",
     "percentile": 99.9,
     "samples_per_patch": 10000,
-    "transform": "legacy_log1p",
+    "fit_patch_fraction": 1.0,
+    "fit_patch_seed": 42,
+    "quantiles_file": null,
     "divide_by_log2": false,
     "output_dtype": "preserve_input"
   },
   "patch_qc": {
     "enabled": true,
-    "he_reference": "inverse_red",
     "he_inverse_channel": 0,
     "nuclear_std_min": 11.0,
     "robust_nmi_min": 0.03,
     "gaussian_sigma": 1.5,
     "robust_nmi_bins": 16,
+    "min_foreground_pixels": 100,
     "diagnostic_nmi_bins": 64,
-    "min_foreground_pixels": 100
+    "std_reference": null
   },
   "segmentation": {
-    "model": "Mesmer",
-    "boundary_reduction": "maximum_of_independently_minmax_normalized_channels",
+    "method": "mesmer",
+    "input": "raw",
+    "image_mpp": null,
     "maxima_algorithm": "peak_local_max"
   },
-  "cell_extraction": {
-    "expression_aggregation": "mean",
-    "evaluation_patch_assignment": "centroid",
-    "background_id": 0
-  },
   "gating": {
-    "model": "GaussianMixture",
-    "n_components": 2,
+    "fit_cells": "all",
     "positive_only_fit": true,
-    "posterior_threshold": 0.5,
-    "max_cells_per_marker": 300000,
+    "max_cells_per_marker": 500000,
+    "per_fov_cap": 20000,
     "min_cells_to_fit": 2000,
     "seed": 42,
+    "posterior_threshold": 0.5,
     "separation_min": 1.5,
     "positive_rate_min": 0.01,
     "positive_rate_max": 0.99

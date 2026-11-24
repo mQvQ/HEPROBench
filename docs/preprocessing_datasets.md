@@ -1,94 +1,86 @@
-# Preprocessing adapters for all benchmark datasets
+# Dataset settings
 
-HEPROBench exposes one preprocessing CLI and nine dataset JSONs. The Python
-stages are shared; each JSON fixes the panel, raw-to-canonical channel map,
-nuclear and boundary inputs, FOV definition, normalization, QC thresholds, and
-data-access status for one benchmark dataset.
-
-```bash
-python -m heprobench preprocess \
-  --config configs/preprocessing/<dataset>.json \
-  --dry-run
-```
-
-Set `dataset.root_dir` to your dataset location, for example with
-`--set dataset.root_dir=/local/data`.
-
-## Dataset matrix
-
-| Dataset | JSON | Scenario / FOV | Channels | Access declaration |
-| --- | --- | --- | ---: | --- |
-| CRC-CODEX | `crc_codex.json` | co-stained / TMA core | 58 | public, not bundled |
-| AML-CODEX | `aml_codex.json` | co-stained / 2048-pixel WSI region | 54 | external, not redistributed |
-| MT-CODEX | `mt_codex.json` | co-stained / TMA core | 60 | external, not redistributed |
-| HEMIT | `hemit.json` | co-stained / supplied region | 3 | external, not redistributed |
-| NSCLC-IMC | `nsclc_imc.json` | adjacent / TMA core | 28 | external, not redistributed |
-| CRC-mIHC-P1 | `crc_mihc_p1.json` | co-stained / 2048-pixel WSI region | 7 | controlled/private |
-| CRC-mIHC-P2 | `crc_mihc_p2.json` | co-stained / 2048-pixel WSI region | 7 | controlled/private |
-| STAD-mIHC | `stad_mihc.json` | co-stained / TMA core | 11 | controlled/private |
-| SPATCH-CODEX | `spatch_codex.json` | adjacent / 2048-pixel WSI region | 17 | external, not redistributed |
-
-## Input contract
-
-Copy the matching file from `configs/preprocessing/templates/` to
-`<dataset.root_dir>/manifests/slides.csv`, then replace the fictional rows
-locally. Required columns are:
-
-```text
-sample_id,slide_id,fov_id,group_id,he_path,target_path,origin_y_px,origin_x_px,split
-```
-
-- `sample_id` uniquely identifies one input image pair.
-- `slide_id` is the downstream per-slide aggregation key.
-- `fov_id` is the Mesmer grouping key for an already cropped TMA core or region.
-- `group_id` is a deidentified patient/slide grouping key used to prevent split
-  leakage. It must not be an MRN or another direct identifier.
-- `origin_y_px` and `origin_x_px` are zero for a whole-slide input or an FOV
-  represented as its own `slide_id`. They are required when multiple supplied
-  FOV files share a downstream slide and therefore need non-overlapping global
-  coordinates.
-- `split` specifies the train/validation/test assignment. When blank, the code
-  creates a deterministic grouped 70/10/20 split.
-
-Generated stage reports are written under `outputs/`.
-
-## Dataset-specific behavior
-
-WSI configs split each registered image into non-overlapping 2048x2048 FOVs,
-then into 256x256 tiles. TMA and supplied-region configs treat the entire input
-pair as one FOV. Mesmer runs on the FOV mosaic so that a cell crossing a tile
-boundary retains one label. Labels from different FOVs are offset so
-`(slide_name, global_cell_id)` remains unique for cell evaluation.
-
-HEMIT explicitly records the physical source order `[PanCK, CD3, DAPI]` and
-selects raw indices `[2, 0, 1]` to produce the canonical order
-`[DAPI, PanCK, CD3]`. It uses the historical pre-normalized target arrays and
-does not pass `image_mpp` to Mesmer. The other verified adapters retain the
-historical 99.9-percentile `log1p` transform, including its lack of division by
-`log(2)`, and preserve the input array container dtype while mapping values to
-the benchmark 0--255 range.
-
-Run the registration/manual-QC phase first:
+One JSON per dataset in [`configs/preprocessing/`](../configs/preprocessing)
+(inheriting [`_dataset_base.json`](../configs/preprocessing/_dataset_base.json))
+sets the panel and every stage; the stages themselves are described in
+[preprocessing.md](preprocessing.md).
 
 ```bash
-python -m heprobench preprocess \
-  --config configs/preprocessing/aml_codex.json \
-  --stage split --stage register --stage registration-qc
+python -m heprobench preprocess --config configs/preprocessing/<dataset>.json \
+  --set dataset.root_dir=/path/to/<dataset> --dry-run
 ```
 
-After setting every `decision` to `accepted` or `rejected` in the generated QC
-CSV, run the image and cell phases:
+| Dataset | JSON | Scenario | FOV | Channels | Access |
+| --- | --- | --- | --- | ---: | --- |
+| CRC-CODEX | `crc_codex.json` | co-stained | TMA core | 58 | public, not bundled |
+| AML-CODEX | `aml_codex.json` | co-stained | listed 2048 × 2048 region | 54 | external, not redistributed |
+| MT-CODEX | `mt_codex.json` | co-stained | TMA core | 60 | external, not redistributed |
+| HEMIT | `hemit.json` | co-stained | supplied region | 3 | external, not redistributed |
+| NSCLC-IMC | `nsclc_imc.json` | adjacent | TMA core | 28 | external, not redistributed |
+| CRC-mIHC-P1 | `crc_mihc_p1.json` | co-stained | supplied 2048 × 2048 region | 7 | controlled |
+| CRC-mIHC-P2 | `crc_mihc_p2.json` | co-stained | supplied 2048 × 2048 region | 7 | controlled |
+| STAD-mIHC | `stad_mihc.json` | co-stained | TMA core | 11 | controlled |
+| SPATCH-CODEX | `spatch_codex.json` | adjacent | listed 2048 × 2048 region | 17 | external, not redistributed |
 
-```bash
-python -m heprobench preprocess \
-  --config configs/preprocessing/aml_codex.json \
-  --stage tile --stage normalize --stage patch-qc \
-  --stage segment --stage cell-extract --stage gate
-```
+Common to all datasets: 256 × 256 tiles; `q` = 99.9th percentile (TDigest)
+of training tiles; `uint8(ln(1 + min(x, q)/q) · 255)` stored in the input
+dtype (0–176); patch filter `nuclear_std > 11` and `robust_nmi > 0.03`; Mesmer
+on min-max scaled raw intensities with `maxima_algorithm = peak_local_max`;
+GMM labels fitted on all cells (per-FOV quota, cap 500,000, seed 42).
 
-For HEMIT, `registration.method=pre_registered` passes the supplied registered
-pair through without invoking VALIS. `image_mpp: null` means the argument is
-omitted from `Mesmer.predict`, matching its retained segmentation call.
+## Registration, tiling and normalization
 
-CRC-CODEX remains the detailed end-to-end tutorial and real reviewer demo.
-Use the corresponding dataset JSON to run the same stages on other cohorts.
+| Dataset | Registration | Edge tiles | H&E tile writer | `q` sample |
+| --- | --- | --- | --- | --- |
+| CRC-CODEX | VALIS, CODEX reference, `align_to_reference` true, Q 85 | padded | pyvips default (Q 75) | 10,000 px per training tile |
+| AML-CODEX | VALIS, mIHC reference, `align_to_reference` VALIS default, Q 85 | padded | region PIL JPEG Q 100, tiles cv2 Q 95 | 10,000 px per training tile |
+| MT-CODEX | VALIS, CODEX reference, `align_to_reference` true, Q 85 | padded | pyvips default (Q 75) | 10,000 px per training tile |
+| HEMIT | pre-registered | padded | PIL Q 95 | identity transform (8-bit inputs) |
+| NSCLC-IMC | pre-registered | padded | pyvips default (Q 75) | 10,000 px per training tile |
+| CRC-mIHC-P1/P2 | pre-registered | complete tiles only | cv2 Q 95 | 10,000 px per training tile |
+| STAD-mIHC | VALIS, panel-1 image reference, H&E and panel 2 moving; H&E resampled 0.2723 → 0.345 µm/px (INTER_AREA) | padded | uncompressed TIFF | 1,000 px per tile, random 25% of training tiles (seed 42) |
+| SPATCH-CODEX | VALIS, H&E reference, CODEX moving; H&E resampled to the CODEX pixel size (INTER_AREA, JPEG Q 90) | padded | region PIL JPEG Q 100, tiles cv2 Q 95 | 10,000 px per training region (unpadded) |
+
+Raw channel selection:
+
+- CRC-CODEX: 92-page hyperstack, 58 channels (HOECHST2 at raw index 4, DRAQ5 at
+  91; other Hoechst cycles, blank and empty channels left out).
+- MT-CODEX: 88 raw channels, 60 retained (HOECHST2 at raw index 4, DRAQ5 at 87).
+- NSCLC-IMC: raw stack indices 5–32.
+- HEMIT: source order `[PanCK, CD3, DAPI]`, kept.
+- STAD-mIHC: panel 1 `[DAPI, CD8A, PD-L1, CD66B, CD163, CD68]` and panel 2
+  `[DAPI, CD3, PD-1, FOXP3, CD20, PANCK]` concatenated, panel-2 DAPI left out.
+
+## Patch QC and segmentation
+
+| Dataset | Patch-QC nuclear channel | `nuclear_std` computed on | Mesmer nuclear | Mesmer boundary | `image_mpp` |
+| --- | --- | --- | --- | --- | --- |
+| CRC-CODEX | HOECHST2 | HOECHST2 | DRAQ5 | Na-K-ATPase | 0.69 |
+| AML-CODEX | DAPI | DAPI | DAPI | NAKATPASE | 0.69 |
+| MT-CODEX | HOECHST2 | HOECHST1 (raw index 0) with q = 1974.55 (99th percentile) | DRAQ5 | Na-K-ATPase | 0.69 |
+| HEMIT | PanCK | PanCK | DAPI | max(PanCK, CD3) | not passed |
+| NSCLC-IMC | DNA1 | DNA1 with q = 34.61 (99th percentile) | DNA1 | max(aSMA, Vimentin, Pancytokeratin, CD45) | 0.25 |
+| CRC-mIHC-P1/P2 | DAPI | DAPI | supplied region masks (`fov_masks`) | – | – |
+| STAD-mIHC | DAPI | DAPI | DAPI | max(PANCK, CD3, CD68, CD20) | not passed |
+| SPATCH-CODEX | DAPI | DAPI | DAPI | HLA-A | not passed |
+
+`robust_nmi` always uses the patch-QC nuclear channel after the 99.9th-percentile
+normalization. Where the boundary is a maximum, each channel is min-max scaled
+over the FOV first.
+
+## Splits and supplied inputs
+
+| Dataset | Split | Inputs supplied with the manifest |
+| --- | --- | --- |
+| CRC-CODEX | seeded rule, group = region number (`(reg\d{3})`, sorted); reproduces `templates/crc_codex_case_splits.csv` | – |
+| AML-CODEX | seeded rule, group = slide (`group_id`, order of the manifest) | region corners (`region_y_px`, `region_x_px`) of the tissue regions |
+| MT-CODEX | seeded rule, group = core (order of the manifest) | – |
+| NSCLC-IMC | seeded rule, group = core (order of the manifest) | registered pairs |
+| HEMIT | `split` column | registered regions |
+| CRC-mIHC-P1/P2 | `split` column (by slide) | registered regions and region masks (`mask_path`) |
+| STAD-mIHC | `split` column (by patient) | panel-2 image (`target_p2_path`) |
+| SPATCH-CODEX | `split` column (by slide) | region corners; H&E and CODEX pixel sizes (`he_mpp`, `multiplex_mpp`) |
+
+The seeded rule shuffles the unique groups in the given order, so the manifest
+row order determines the result; with a complete `split` column the
+assignment is kept as supplied.

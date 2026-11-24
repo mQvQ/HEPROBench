@@ -1,2 +1,2 @@
-sample_id,slide_id,fov_id,group_id,he_path,target_path,origin_y_px,origin_x_px,split
-sample_001,slide_001,fov_001,group_001,raw/he/sample_001.tif,raw/multiplex/sample_001.tif,0,0,train
+sample_id,slide_id,fov_id,group_id,he_path,target_path,target_p2_path,split
+sample_001,sample_001,sample_001,group_001,raw/he/sample_001.tif,raw/panel1/sample_001.ome.tiff,raw/panel2/sample_001.ome.tiff,train
