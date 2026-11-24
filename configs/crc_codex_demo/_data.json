@@ -1,0 +1,46 @@
+{
+  "data": {
+    "train_dataframe_path": "../../data/crc_codex_demo/splits/train.csv",
+    "val_dataframe_path": "../../data/crc_codex_demo/splits/valid.csv",
+    "test_dataframe_path": "../../data/crc_codex_demo/splits/test.csv",
+    "train_csv": "../../data/crc_codex_demo/splits/train.csv",
+    "val_csv": "../../data/crc_codex_demo/splits/valid.csv",
+    "test_csv": "../../data/crc_codex_demo/splits/test.csv",
+    "csv_path": "../../data/crc_codex_demo/splits/{split}.csv",
+    "root_dir": "../../data/crc_codex_demo",
+    "src_folder": "../../data/crc_codex_demo",
+    "tgt_folder": "../../data/crc_codex_demo",
+    "split": "../../data/crc_codex_demo/splits/train.csv",
+    "channel_stats_path": "../../data/crc_codex_demo/channel_stats.json",
+    "channel_names_file": "../../data/crc_codex_demo/channel_names.json",
+    "targ_channel_names": [
+      "DRAQ5",
+      "CD3",
+      "CD4",
+      "CD8",
+      "CD20",
+      "CD38",
+      "CD68",
+      "CD15",
+      "CD45",
+      "Cytokeratin",
+      "aSMA",
+      "CD31"
+    ],
+    "cohort": "crc-codex-demo"
+  },
+  "evaluation": {
+    "cell": {
+      "annotations_csv": "../../data/crc_codex_demo/cell_annotations.csv",
+      "classification_markers": [
+        "CD4",
+        "CD3",
+        "CD38"
+      ],
+      "feature_markers": null
+    },
+    "efficiency": {
+      "protocol": "crc-codex-demo"
+    }
+  }
+}

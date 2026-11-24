@@ -1,0 +1,31 @@
+{
+  "extends": [
+    "../demo/pix2pix.json",
+    "_data.json"
+  ],
+  "train": {
+    "batch_size": 4,
+    "n_iters": 500,
+    "n_iters_decay": 0
+  },
+  "output": {
+    "run_dir": "../../outputs/crc_codex_demo/pix2pix",
+    "run_name": "pix2pix-demo"
+  },
+  "native": {
+    "train": {
+      "args": {
+        "input_nc": 12,
+        "output_nc": 12
+      }
+    },
+    "infer": {
+      "config": {
+        "input_nc": 12,
+        "output_nc": 12,
+        "checkpoints_dir": "../../outputs/crc_codex_demo/pix2pix/checkpoints",
+        "name": "pix2pix-demo"
+      }
+    }
+  }
+}

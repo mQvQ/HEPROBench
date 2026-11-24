@@ -110,6 +110,10 @@ The demo cell table under `demo_data/` uses median-gated labels so that both
 classes occur in a small synthetic fixture; the CRC-CODEX demo uses the
 labels of the benchmark.
 
+On macOS, PyTorch and XGBoost load separate OpenMP runtimes; if `evaluate`
+stops with a segmentation fault in XGBoost after the perceptual metrics, set
+`OMP_NUM_THREADS=1` (the demo scripts do this on macOS).
+
 ## Outputs
 
 ```text

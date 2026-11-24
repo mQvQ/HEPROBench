@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download and verify the public real-data CRC-CODEX reviewer demo."""
+"""Download and verify the CRC-CODEX patch demo, or verify a local CRC-CODEX demo bundle."""
 
 from __future__ import annotations
 
@@ -42,9 +42,20 @@ def main() -> None:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "reviewer_data" / "crc_codex",
+        default=Path(__file__).resolve().parents[1] / "data" / "crc_codex_patches",
+    )
+    parser.add_argument(
+        "--verify",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="Only verify an existing bundle directory against its SHA256SUMS (e.g. data/crc_codex_demo)",
     )
     args = parser.parse_args()
+    if args.verify is not None:
+        root = args.verify.expanduser().resolve()
+        print(f"Verified {_verify(root)} files at {root}")
+        return
     output = args.output_dir.expanduser().resolve()
 
     try:

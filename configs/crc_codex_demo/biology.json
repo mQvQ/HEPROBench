@@ -1,0 +1,150 @@
+{
+  "schema_version": "heprobench_biology_v1",
+  "reference": {
+    "cells": "../../data/crc_codex_demo/reference_cells.csv.gz"
+  },
+  "predictions": {
+    "miphei_vit": {
+      "cells": "../../outputs/crc_codex_demo/miphei_vit/predictions/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/miphei_vit/predictions/test/cell_metrics/cell_xgb_predictions_test.csv"
+    },
+    "pix2pix": {
+      "cells": "../../outputs/crc_codex_demo/pix2pix/predictions/test/cell_metrics/cell_values_test.csv",
+      "readout": "../../outputs/crc_codex_demo/pix2pix/predictions/test/cell_metrics/cell_xgb_predictions_test.csv"
+    }
+  },
+  "cell_types": {
+    "markers": [
+      "CD3",
+      "CD4",
+      "CD8",
+      "CD20",
+      "CD38",
+      "CD68",
+      "CD15",
+      "CD45",
+      "Cytokeratin",
+      "aSMA",
+      "CD31"
+    ],
+    "rank_groups": [
+      "split",
+      "tma"
+    ],
+    "classes": {
+      "Tumor": [
+        "tumor cells"
+      ],
+      "CD4_T": [
+        "CD4+ T cells CD45RO+",
+        "CD4+ T cells",
+        "CD4+ T cells GATA3+",
+        "Tregs"
+      ],
+      "CD8_T": [
+        "CD8+ T cells"
+      ],
+      "B": [
+        "B cells"
+      ],
+      "Plasma": [
+        "plasma cells"
+      ],
+      "Macrophage_monocyte": [
+        "CD68+CD163+ macrophages",
+        "CD68+ macrophages",
+        "CD11b+CD68+ macrophages",
+        "CD68+ macrophages GzmB+",
+        "CD163+ macrophages",
+        "CD11b+ monocytes",
+        "CD11c+ DCs"
+      ],
+      "Granulocyte": [
+        "granulocytes"
+      ],
+      "Other_immune": [
+        "immune cells",
+        "NK cells",
+        "CD3+ T cells"
+      ],
+      "Stroma": [
+        "stroma",
+        "adipocytes",
+        "nerves"
+      ],
+      "Smooth_muscle": [
+        "smooth muscle"
+      ],
+      "Vasculature": [
+        "vasculature",
+        "lymphatics"
+      ]
+    },
+    "excluded": [
+      "dirt",
+      "undefined",
+      "tumor cells / immune cells",
+      "immune cells / vasculature"
+    ],
+    "compartments": {
+      "Tumor": [
+        "Tumor"
+      ],
+      "Immune": [
+        "CD4_T",
+        "CD8_T",
+        "B",
+        "Plasma",
+        "Macrophage_monocyte",
+        "Granulocyte",
+        "Other_immune"
+      ],
+      "Stromal_vascular": [
+        "Stroma",
+        "Smooth_muscle",
+        "Vasculature"
+      ]
+    },
+    "subtype_compartments": [
+      "Immune"
+    ],
+    "min_region_cells": 200,
+    "min_true": 20,
+    "bootstrap": 1000,
+    "permutations": 20,
+    "seed": 20261121
+  },
+  "neighborhoods": {
+    "kept": [
+      "T cell enriched",
+      "Macrophage enriched",
+      "Bulk tumor",
+      "Vascularized smooth muscle",
+      "Immune-infiltrated stroma",
+      "Tumor boundary",
+      "Granulocyte enriched",
+      "Smooth muscle",
+      "Follicle"
+    ],
+    "k": 10
+  },
+  "enrichment": {
+    "k": 10,
+    "permutations": 1000,
+    "seed": 20261121
+  },
+  "scale": {
+    "levels": [
+      1,
+      4,
+      16,
+      64
+    ]
+  },
+  "stages": [
+    "celltypes",
+    "enrichment",
+    "scale"
+  ],
+  "output_dir": "../../outputs/crc_codex_demo/biology"
+}
