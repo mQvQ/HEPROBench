@@ -128,7 +128,7 @@ def _cell_rows(
 
 
 def _classification_metrics(y_true: np.ndarray, y_prob: np.ndarray, threshold: float) -> dict[str, Any]:
-    from sklearn.metrics import balanced_accuracy_score, f1_score, roc_auc_score
+    from sklearn.metrics import average_precision_score, balanced_accuracy_score, f1_score, roc_auc_score
 
     y_pred = (y_prob >= threshold).astype(np.uint8)
     tp = int(np.sum((y_true == 1) & (y_pred == 1)))
@@ -136,15 +136,50 @@ def _classification_metrics(y_true: np.ndarray, y_prob: np.ndarray, threshold: f
     fp = int(np.sum((y_true == 0) & (y_pred == 1)))
     fn = int(np.sum((y_true == 1) & (y_pred == 0)))
     auc = float(roc_auc_score(y_true, y_prob)) if len(np.unique(y_true)) == 2 else float("nan")
+    auprc = float(average_precision_score(y_true, y_prob)) if np.any(y_true == 1) else float("nan")
     return {
         "balanced_accuracy": float(balanced_accuracy_score(y_true, y_pred)),
         "f1": float(f1_score(y_true, y_pred, zero_division=0)),
         "auroc": auc,
+        "auprc": auprc,
         "tp": tp,
         "tn": tn,
         "fp": fp,
         "fn": fn,
     }
+
+
+def cell_pcc(rows: list[dict[str, Any]], channel_names: list[str]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Cell PCC: Pearson correlation per slide and marker, mean over slides per marker, then over markers.
+
+    ``rows`` hold ``slide_name`` and ``pred_<marker>`` / ``gt_<marker>`` cell means.
+    Slides where a marker is constant give no value for that marker.
+    """
+    pcc_rows: list[dict[str, Any]] = []
+    for slide_name in sorted({str(row["slide_name"]) for row in rows}):
+        slide_rows = [row for row in rows if row["slide_name"] == slide_name]
+        for marker in channel_names:
+            pred = np.asarray([row[f"pred_{marker}"] for row in slide_rows])
+            target = np.asarray([row[f"gt_{marker}"] for row in slide_rows])
+            pcc_rows.append({"slide_name": slide_name, "marker": marker, "n_cells": len(slide_rows), "pcc": pearson(pred, target)})
+    pcc_per_marker: dict[str, dict[str, Any]] = {}
+    for marker in channel_names:
+        values = np.asarray([row["pcc"] for row in pcc_rows if row["marker"] == marker], dtype=np.float64)
+        finite = values[np.isfinite(values)]
+        pcc_per_marker[marker] = {
+            "n_slides": int(len(values)),
+            "n_finite": int(len(finite)),
+            "mean": _finite_or_none(float(np.mean(finite))) if len(finite) else None,
+            "median": _finite_or_none(float(np.median(finite))) if len(finite) else None,
+            "std": _finite_or_none(float(np.std(finite))) if len(finite) else None,
+        }
+    marker_means = np.asarray([v["mean"] for v in pcc_per_marker.values() if v["mean"] is not None], dtype=np.float64)
+    summary = {
+        "aggregation": "mean over slides per marker, then macro mean over markers",
+        "mean_of_marker_means": _finite_or_none(float(np.mean(marker_means))) if len(marker_means) else None,
+        "per_marker": pcc_per_marker,
+    }
+    return pcc_rows, summary
 
 
 def evaluate_cells(
@@ -205,44 +240,12 @@ def evaluate_cells(
     _write_csv(output_dir / "cell_values_valid.csv", valid_rows, value_fields)
     _write_csv(output_dir / "cell_values_test.csv", test_rows, value_fields)
 
-    pcc_rows: list[dict[str, Any]] = []
-    for slide_name in sorted({str(row["slide_name"]) for row in test_rows}):
-        slide_rows = [row for row in test_rows if row["slide_name"] == slide_name]
-        for marker in channel_names:
-            pred = np.asarray([row[f"pred_{marker}"] for row in slide_rows])
-            target = np.asarray([row[f"gt_{marker}"] for row in slide_rows])
-            pcc_rows.append(
-                {
-                    "slide_name": slide_name,
-                    "marker": marker,
-                    "n_cells": len(slide_rows),
-                    "pcc": pearson(pred, target),
-                }
-            )
+    pcc_rows, pcc_summary = cell_pcc(test_rows, channel_names)
     _write_csv(
         output_dir / "cell_pcc_per_slide_marker.csv",
         pcc_rows,
         ["slide_name", "marker", "n_cells", "pcc"],
     )
-    pcc_per_marker: dict[str, dict[str, Any]] = {}
-    for marker in channel_names:
-        values = np.asarray([row["pcc"] for row in pcc_rows if row["marker"] == marker], dtype=np.float64)
-        finite = values[np.isfinite(values)]
-        pcc_per_marker[marker] = {
-            "n_slides": int(len(values)),
-            "n_finite": int(len(finite)),
-            "mean": _finite_or_none(float(np.mean(finite))) if len(finite) else None,
-            "median": _finite_or_none(float(np.median(finite))) if len(finite) else None,
-            "std": _finite_or_none(float(np.std(finite))) if len(finite) else None,
-        }
-    marker_means = np.asarray(
-        [value["mean"] for value in pcc_per_marker.values() if value["mean"] is not None], dtype=np.float64
-    )
-    pcc_summary = {
-        "aggregation": "mean over slides per marker, then macro mean over markers",
-        "mean_of_marker_means": _finite_or_none(float(np.mean(marker_means))) if len(marker_means) else None,
-        "per_marker": pcc_per_marker,
-    }
     with (output_dir / "cell_pcc_summary.json").open("w", encoding="utf-8") as handle:
         json.dump(pcc_summary, handle, indent=2, allow_nan=False)
 
@@ -264,11 +267,6 @@ def evaluate_cells(
         raise ValueError(f"Unknown cell feature markers: {unknown_features}")
     x_train = np.asarray([[row[f"pred_{m}"] for m in feature_markers] for row in valid_rows], dtype=np.float32)
     x_test = np.asarray([[row[f"pred_{m}"] for m in feature_markers] for row in test_rows], dtype=np.float32)
-    from sklearn.preprocessing import StandardScaler
-
-    scaler = StandardScaler()
-    x_train = scaler.fit_transform(x_train)
-    x_test = scaler.transform(x_test)
     threshold = float(cell_cfg.get("threshold", 0.5))
     seed = int(cell_cfg.get("seed", 0))
     requested_params = cell_cfg.get("xgb_params", {})
@@ -279,6 +277,7 @@ def evaluate_cells(
 
     class_rows: list[dict[str, Any]] = []
     slide_class_rows: list[dict[str, Any]] = []
+    readout: dict[str, np.ndarray] = {}
     for marker in classification_markers:
         y_train = np.asarray([row[f"label_{marker}"] for row in valid_rows], dtype=np.uint8)
         y_test = np.asarray([row[f"label_{marker}"] for row in test_rows], dtype=np.uint8)
@@ -303,6 +302,7 @@ def evaluate_cells(
         classifier = xgb.XGBClassifier(**params)
         classifier.fit(x_train, y_train)
         probability = classifier.predict_proba(x_test)[:, 1]
+        readout[marker] = probability
         metrics = _classification_metrics(y_test, probability, threshold)
         class_rows.append(
             {
@@ -319,21 +319,33 @@ def evaluate_cells(
                 {"slide_name": slide_name, "marker": marker, "n_cells": len(indices), **slide_metrics}
             )
 
+    readout_rows = [
+        {"slide_name": row["slide_name"], "global_cell_id": row["global_cell_id"],
+         **{f"prob_{marker}": float(values[i]) for marker, values in readout.items()}}
+        for i, row in enumerate(test_rows)
+    ]
+    _write_csv(
+        output_dir / "cell_xgb_predictions_test.csv",
+        readout_rows,
+        ["slide_name", "global_cell_id", *[f"prob_{marker}" for marker in readout]],
+    )
     class_fields = [
-        "marker", "n_valid", "n_test", "balanced_accuracy", "f1", "auroc", "tp", "tn", "fp", "fn"
+        "marker", "n_valid", "n_test", "balanced_accuracy", "f1", "auroc", "auprc", "tp", "tn", "fp", "fn"
     ]
     _write_csv(output_dir / "cell_classification_per_marker.csv", class_rows, class_fields)
     _write_csv(
         output_dir / "cell_classification_per_slide_marker.csv",
         slide_class_rows,
-        ["slide_name", "marker", "n_cells", "balanced_accuracy", "f1", "auroc", "tp", "tn", "fp", "fn"],
+        ["slide_name", "marker", "n_cells", "balanced_accuracy", "f1", "auroc", "auprc", "tp", "tn", "fp", "fn"],
     )
     balanced_accuracy_values = [float(row["balanced_accuracy"]) for row in class_rows]
     f1_values = [float(row["f1"]) for row in class_rows]
     auroc_values = np.asarray([float(row["auroc"]) for row in class_rows], dtype=np.float64)
     finite_auroc = auroc_values[np.isfinite(auroc_values)]
+    auprc_values = np.asarray([float(row["auprc"]) for row in class_rows], dtype=np.float64)
+    finite_auprc = auprc_values[np.isfinite(auprc_values)]
     class_summary = {
-        "protocol": "standardized predicted marker features; marker-specific XGBoost trained on valid cells and evaluated on test cells",
+        "protocol": "predicted cell-mean intensities of the feature markers; marker-specific XGBoost trained on validation cells, evaluated on test cells at probability threshold",
         "threshold": threshold,
         "feature_markers": feature_markers,
         "n_valid_cells": len(valid_rows),
@@ -344,6 +356,7 @@ def evaluate_cells(
         ),
         "mean_f1": _finite_or_none(float(np.mean(f1_values))) if f1_values else None,
         "mean_auroc": _finite_or_none(float(np.mean(finite_auroc))) if len(finite_auroc) else None,
+        "mean_auprc": _finite_or_none(float(np.mean(finite_auprc))) if len(finite_auprc) else None,
     }
     with (output_dir / "cell_classification_summary.json").open("w", encoding="utf-8") as handle:
         json.dump(class_summary, handle, indent=2, allow_nan=False)

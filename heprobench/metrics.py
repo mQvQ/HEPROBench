@@ -19,8 +19,13 @@ def rmse(pred: np.ndarray, target: np.ndarray) -> float:
 
 
 def pearson(pred: np.ndarray, target: np.ndarray) -> float:
-    x = pred.astype(np.float64).reshape(-1)
-    y = target.astype(np.float64).reshape(-1)
+    """Pearson correlation over finite pairs; NaN for fewer than two pairs or a constant input."""
+    x = np.asarray(pred, dtype=np.float64).reshape(-1)
+    y = np.asarray(target, dtype=np.float64).reshape(-1)
+    finite = np.isfinite(x) & np.isfinite(y)
+    x, y = x[finite], y[finite]
+    if len(x) < 2:
+        return float("nan")
     x = x - x.mean()
     y = y - y.mean()
     denom = math.sqrt(float(np.sum(x * x) * np.sum(y * y)))
