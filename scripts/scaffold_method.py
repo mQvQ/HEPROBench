@@ -34,6 +34,12 @@ def _relative(target: Path, start: Path) -> str:
     return Path(os.path.relpath(_absolute(target), _absolute(start))).as_posix()
 
 
+def _repo_path(path: Path) -> str:
+    """Path relative to the repository root, or absolute outside it."""
+    path = _absolute(path)
+    return _relative(path, ROOT) if path.is_relative_to(_absolute(ROOT)) else str(path)
+
+
 def _registered_names() -> set[str]:
     sys.path.insert(0, str(ROOT))
     try:
@@ -147,7 +153,9 @@ def main() -> int:
     written = scaffold(args.name, dest=dest, config=config, data_root=args.data_root, display_name=args.display_name,
                        paradigm=args.paradigm, device=args.device, run_dir=args.run_dir, force=args.force)
     print(json.dumps(written, indent=2))
-    print(f"Next: python scripts/check_method.py --config {written['config']}")
+    hint = "from the repository root; pick an idle GPU" if args.device.startswith("cuda") else "from the repository root"
+    print(f"Next ({hint}): python scripts/check_method.py "
+          f"--config {_repo_path(Path(written['config']))} --device {args.device}")
     return 0
 
 

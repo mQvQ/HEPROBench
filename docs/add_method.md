@@ -112,7 +112,22 @@ registered name; `python -m heprobench list-methods` shows the built-in methods.
 
 Sections `data`, `train`, `inference`, `model`, `runtime` and `output` are
 passed to the runner unchanged; method-specific settings go into their own
-section. One configuration per dataset is usual; shared settings can live in a
+section.
+
+The framework sets only `train.batch_size` (from `--batch-size`). The runners
+of the benchmarked methods read these shared `train` keys; a new runner should
+use the same names where they apply:
+
+| Key | Meaning | Notes |
+| --- | --- | --- |
+| `batch_size` | patches per step | all methods |
+| `num_workers` | data-loader workers | all methods |
+| `learning_rate` | learning rate | HEX: `lr`; Miphei-ViT, GigaTIME-Reg and DPT-FM: `learning_rate_g` |
+| `seed` | random seed | |
+| `epochs` or `max_steps` | training length | Pix2Pix and CycleGAN: `n_iters`; CUT: `total_iterations`; ROSIE: `total_iteration`; HistoPlexer: `total_steps` |
+
+For a new method, use `batch_size`, `learning_rate`, `num_workers`, `seed` and
+`epochs` or `max_steps`. One configuration per dataset is usual; shared settings can live in a
 base file referenced by `"extends": ["base.json"]`.
 
 ## 4. Run, validate and evaluate

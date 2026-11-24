@@ -66,7 +66,7 @@ and configuration are wired correctly before the model is connected.
 
 ## 4. Write the runner
 
-Replace the template body in `methods/<name>/runner.py`. Two patterns:
+Replace the template body in `methods/<name>/runner.py`. Three patterns:
 
 - **In-process** (the model is importable): start from
   [pytorch_runner.py](pytorch_runner.py) in this skill directory and fill the
@@ -79,12 +79,20 @@ Replace the template body in `methods/<name>/runner.py`. Two patterns:
   `methods/pytorch_cyclegan_and_pix2pix/runner.py`, helpers in
   `methods/runner_utils.py`), and write a small adapter that
   presents the HEPROBench split CSVs in the format the script reads.
+- **Own training CLI, in-process inference** (the training script builds its
+  own data loader from a CSV, and the model and a predict function can be
+  imported): start from [cli_train_runner.py](cli_train_runner.py) in this
+  skill directory. `train` writes the train and valid records as the CSV the
+  script reads and runs the script unchanged; `infer` loads the checkpoint and
+  calls the method's predict function. If that function already returns uint8
+  `[H, W, C]` on the 0-255 scale, no `to_input` or `to_uint8` is needed.
 
 Rules for both:
 
 - Read every setting from the resolved configuration: shared keys under
-  `train`, `inference`, `model`, `runtime`, `output`; method-specific keys under
-  a section named after the method. Resolve relative paths against
+  `train` (names in `docs/add_method.md`, section 3), `inference`, `model`,
+  `runtime`, `output`; method-specific keys under a section named after the
+  method. Resolve relative paths against
   `_heprobench.source_config`. No absolute paths in code or configurations.
 - `train` writes the checkpoint under `output.run_dir` (or
   `model.checkpoint_path`). Use the validation split only for model selection,
@@ -113,7 +121,9 @@ python scripts/check_method.py --config configs/crc_codex_demo/<name>.json --dev
 ```
 
 It runs validate-data, train, infer on `valid` and `test`, validate-submission
-of both and evaluate, and prints one line per step. Logs of each step are in
+of both and evaluate, and prints one line per step and then the test cell
+PCC and AUROC. It scores only predictions written by its own `infer` steps,
+not files left from an earlier run. Logs of each step are in
 `<run_dir>/check_logs/<step>.log`; the summary with the cell-level Pearson
 correlation and AUROC is `<run_dir>/check_method.json`. Fix failures in the
 runner or configuration, not in `heprobench/`. A short demo run gives low

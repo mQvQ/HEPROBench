@@ -55,12 +55,23 @@ def _run(step: str, args: list[str], log_dir: Path) -> dict[str, Any]:
     return result
 
 
-def _prediction_root(run_dir: Path) -> Path | None:
-    """`<run_dir>/predictions` if it holds valid/ and test/, else its only subdirectory that does."""
+def _written_since(directory: Path, since: float | None) -> bool:
+    files = list(directory.glob("*.h5"))
+    return since is None or (bool(files) and all(path.stat().st_mtime >= since for path in files))
+
+
+def _prediction_root(run_dir: Path, since: float | None = None) -> Path | None:
+    """The one directory under `<run_dir>/predictions` (or itself) with valid/ and test/.
+
+    With `since`, only directories whose HDF5 files were all written after that
+    time count, so that predictions left by an earlier run are not scored.
+    """
     base = run_dir / "predictions"
-    if all((base / split).is_dir() for split in SPLITS):
+    candidates = [base, *sorted(path for path in base.glob("*") if path.is_dir())]
+    candidates = [path for path in candidates
+                  if all((path / split).is_dir() and _written_since(path / split, since) for split in SPLITS)]
+    if candidates and candidates[0] == base and since is None:
         return base
-    candidates = [path for path in sorted(base.glob("*")) if all((path / split).is_dir() for split in SPLITS)]
     return candidates[0] if len(candidates) == 1 else None
 
 
@@ -97,13 +108,16 @@ def main() -> int:
     if ok and not args.dry_run_only:
         if not args.skip_train:
             ok = run("train", ["train", *cfg, *device])
+        since = None if args.skip_infer else time.time() - 1
         if ok and not args.skip_infer:
             for split in SPLITS:
                 ok = ok and run(f"infer_{split}", ["infer", *cfg, *device, "--split", split])
-        prediction_root = _prediction_root(run_dir) if ok else None
+        prediction_root = _prediction_root(run_dir, since) if ok else None
         if ok and prediction_root is None:
+            written = "written by this infer " if since is not None else ""
             steps.append({"step": "find_predictions", "status": "failed",
-                          "detail": f"no directory with {' and '.join(SPLITS)} under {run_dir / 'predictions'}"})
+                          "detail": f"no single directory with {' and '.join(SPLITS)} {written}"
+                                    f"under {run_dir / 'predictions'}"})
             ok = False
         if ok:
             for split in SPLITS:
@@ -124,7 +138,7 @@ def main() -> int:
         "steps": steps,
     }
     if ok and not args.dry_run_only:
-        test_dir = _prediction_root(run_dir) / "test"
+        test_dir = prediction_root / "test"
         pcc = json.loads((test_dir / "cell_metrics" / "cell_pcc_summary.json").read_text(encoding="utf-8"))
         classification = json.loads((test_dir / "cell_metrics" / "cell_classification_summary.json").read_text(encoding="utf-8"))
         summary["predictions"] = str(test_dir.parent)
@@ -136,6 +150,14 @@ def main() -> int:
 
     for step in steps:
         print(f"{step['status']:>7}  {step['step']}")
+        if step["status"] == "failed" and step.get("detail"):
+            print(f"         {step['detail']}")
+    if "cell_pcc_mean" in summary:
+        print(f"Predictions: {summary['predictions']}")
+        for label, key in (("Test cell PCC (mean over markers)", "cell_pcc_mean"),
+                           ("Test cell classification AUROC (mean over markers)", "cell_classification_mean_auroc")):
+            value = summary[key]
+            print(f"{label}: {value:.4f}" if isinstance(value, (int, float)) else f"{label}: {value}")
     print(f"Method check {summary['status']}: {method_name} ({summary_path})")
     return 0 if ok else 1
 
