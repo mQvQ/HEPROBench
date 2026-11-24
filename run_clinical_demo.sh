@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# PyTorch and XGBoost ship separate OpenMP runtimes on macOS; one thread avoids their clash.
+[ "$(uname)" = "Darwin" ] && export OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}"
 
-PYTHON_BIN=${PYTHON_BIN:-python}
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PYTHON_BIN=${PYTHON_BIN:-${PYTHON:-python}}
 DEVICE=${1:-cpu}
 
 "$PYTHON_BIN" scripts/prepare_clinical_demo_data.py

@@ -88,7 +88,7 @@ bash run_clinical_demo.sh cpu
 3. **Evaluate.**
 
    ```bash
-   python -m heprobench evaluate --config configs/experiments/rosie.json --pred-dir <run_dir>/predictions
+   python -m heprobench evaluate --config configs/experiments/rosie.json --pred-dir <run_dir>/predictions/ROSIE
    ```
 
 Predictions from any other model can be evaluated in the same way once they
