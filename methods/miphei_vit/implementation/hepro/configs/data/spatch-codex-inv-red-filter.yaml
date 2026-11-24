@@ -1,0 +1,33 @@
+# @package _global_
+
+data:
+  slide_dataframe_path: null
+  train_dataframe_path: ${paths.data_root}/spatch-codex/train_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv
+  val_dataframe_path: ${paths.data_root}/spatch-codex/valid_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv
+  test_dataframe_path: ${paths.data_root}/spatch-codex/test_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv
+  augmentation_dir: null
+  channel_stats_path: stats/spatch-codex-inv-red-filter-stats.json
+  targ_channel_names: [
+    'DAPI',
+    'CD8',
+    'CD20',
+    'CD3e',
+    'CD56',
+    'Pan-Cytokeratin',
+    'CD4',
+    'CD34',
+    'SMA',
+    'FOXP3',
+    'CD163',
+    'HLA-A',
+    'CD11c',
+    'MPO',
+    'CD68',
+    'HLA-DR',
+    'ID01'
+  ]
+  root_dir: ${paths.data_root}/spatch-codex/
+  cohort: 'spatch-codex-inv-red-filter'
+
+train:
+  epochs: 15

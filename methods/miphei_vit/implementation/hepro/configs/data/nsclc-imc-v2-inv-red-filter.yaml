@@ -1,0 +1,15 @@
+# @package _global_
+
+data:
+  slide_dataframe_path: null
+  train_dataframe_path: ${paths.data_root}/nsclc-imc/train_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv
+  val_dataframe_path: ${paths.data_root}/nsclc-imc/valid_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv
+  test_dataframe_path: ${paths.data_root}/nsclc-imc/test_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv
+  augmentation_dir: null
+  root_dir: ${paths.data_root}/nsclc-imc
+  channel_stats_path: stats/nsclc-imc-v2-inv-red-filter-stats.json
+  targ_channel_names: ["aSMA","Vimentin","CD14","CD16","CD163","Pancytokeratin","CCR4","CD63","CD31","CD45","TIM3","FoxP3","CD4","CD68","C1Qa","CD20","CD8a","PF4","Arginase1","MS4A4A","S100A8","GranzymeB","ki67","Coll_I","CD3","CD66a","HLA-DR","DNA1"]
+  cohort: 'nsclc-imc-v2-inv-red-filter'
+
+train:
+  epochs: 15

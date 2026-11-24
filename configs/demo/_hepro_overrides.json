@@ -22,7 +22,8 @@
     "num_workers": 0,
     "precision": "32-true",
     "wandb_mode": "disabled",
-    "wandb_project": "heprobench-demo"
+    "wandb_project": "heprobench-demo",
+    "callbacks": {"early_stopping": {"enabled": false}}
   },
   "inference": {"split": "test", "batch_size": 1, "num_workers": 0},
   "runtime": {"device": "cpu"}

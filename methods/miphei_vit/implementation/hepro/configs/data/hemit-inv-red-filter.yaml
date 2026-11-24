@@ -1,0 +1,15 @@
+# @package _global_
+
+data:
+  slide_dataframe_path: null
+  train_dataframe_path: ${paths.data_root}/hemit/train_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv
+  val_dataframe_path: ${paths.data_root}/hemit/valid_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv
+  test_dataframe_path: ${paths.data_root}/hemit/test_filter_dapi_std_11_inv_red_nmi_003_patch_meta.csv
+  augmentation_dir: null
+  channel_stats_path: channel_stats_hemit.json
+  targ_channel_names: ["Pan-CK", "CD3", "Dapi"]
+  root_dir: ${paths.data_root}/hemit/
+  cohort: hemit
+
+train:
+  epochs: 15

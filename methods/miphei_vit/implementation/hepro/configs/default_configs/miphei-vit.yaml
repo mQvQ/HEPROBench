@@ -1,0 +1,23 @@
+# @package _global_
+defaults:
+  - override /train: structural
+
+data:
+  augmentation_dir: null
+
+train:
+  max_steps: 100000
+  eval_every_n_steps: null
+  batch_size: 16
+  data_sampler:
+    use_sampler: False
+  gan_train: false
+  wandb_note: "miphei_vit"
+
+model:
+  model_name: myvitmatte
+  use_lora: True
+  encoder:
+    encoder_name: hoptimus0
+    encoder_weights: null # null means foundation model encoder for vitmatte
+    frozen: False

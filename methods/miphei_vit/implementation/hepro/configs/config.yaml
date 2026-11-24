@@ -1,0 +1,65 @@
+defaults:
+  - _self_
+  - data: crc-codex-inv-red-filter
+  - train: cell
+  - model: unet
+
+# Roots used by the data/ and model/ configs; set them on the command line,
+# e.g. paths.data_root=/path/to/data paths.pretrain_ckpts=/path/to/pretrain-ckpts
+paths:
+  data_root: /path/to/data
+  pretrain_ckpts: /path/to/pretrain-ckpts
+
+data:
+  slide_dataframe_path: path/to/slide_dataframe.csv
+  train_dataframe_path: path/to/train_dataframe.csv
+  val_dataframe_path: path/to/val_dataframe.csv
+  test_dataframe_path: path/to/test_dataframe.csv
+  augmentation_dir: null
+  channel_stats_path: channel_stats.json
+  targ_channel_names: []
+  root_dir: null
+  cohort: null
+
+train:
+  epochs: 20
+  # If set, training is controlled by steps (batches) instead of epochs.
+  # Example: max_steps=100000
+  max_steps: 100000
+  # If set, run validation every N training batches (works for both epoch/step training).
+  # Example: eval_every_n_steps=2000
+  eval_every_n_steps: 10000
+  # Optional: how often to log (in training batches).
+  log_every_n_steps: 50
+  batch_size: 16
+  gan_train: false
+  accumulate_grad_batches: 1
+  gan_mode: "structural"
+  learning_rate_d: 0.0002
+  learning_rate_g: 0.0002
+  precision: "16-mixed"
+  foreground_head: false
+  use_cell_metrics: false
+  wandb_project: he-if-image-to-image
+  wandb_note: null
+  losses:
+    lambda_factor: 50
+    use_weighted_mae: false
+    adversarial_loss: binary_crossentropy
+    perceptual_loss: false
+    cell_loss:
+      use_loss: false
+      use_mse: false
+      use_clustering: false
+      mlp_path: "mlp.ckpt"
+  callbacks:
+    modelcheckpoint:
+      mode: min
+      monitor: val_gen_loss_sim
+    early_stopping:
+      enabled: true
+      monitor: val_gen_loss_sim
+      mode: min
+      patience: 10
+      min_delta: 0.0
+      verbose: true

@@ -83,8 +83,13 @@ def run_hepro(
         extra = task_cfg.get("hydra_overrides", [])
         if not isinstance(extra, list):
             raise ValueError("native.train.hydra_overrides must be a list")
+        # run_new_norm.py -> src.new_norm_train.train_patchgan is the trainer of the benchmark
+        # runs; native.train.entrypoint can select another HEPRO entry point (e.g. run.py).
+        entrypoint = str(task_cfg.get("entrypoint") or "run_new_norm.py")
+        if entrypoint not in {"run_new_norm.py", "run.py"}:
+            raise ValueError("native.train.entrypoint must be 'run_new_norm.py' or 'run.py'")
         command = python_command(
-            IMPLEMENTATION / "run.py",
+            IMPLEMENTATION / entrypoint,
             [
                 "--config-path", str(native_path.parent),
                 "--config-name", native_path.stem,

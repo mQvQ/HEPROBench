@@ -1,0 +1,17 @@
+# @package _global_
+
+data:
+  slide_dataframe_path: null
+  train_dataframe_path: ${paths.data_root}/smu-crc-mihc/train_filter_dapi_std_11_inv_red_nmi_003_patch_meta_panel-2.csv
+  val_dataframe_path: ${paths.data_root}/smu-crc-mihc/valid_filter_dapi_std_11_inv_red_nmi_003_patch_meta_panel-2.csv
+  test_dataframe_path: ${paths.data_root}/smu-crc-mihc/test_filter_dapi_std_11_inv_red_nmi_003_patch_meta_panel-2.csv
+  augmentation_dir: null
+  channel_stats_path: stats/crc-mihc-panel-2-stats.json
+  targ_channel_names: [
+    'DAPI', 'SMA','CD11B', 'CD15', 'CD163', 'CD68', 'HLADR',
+  ]
+  root_dir: ${paths.data_root}/smu-crc-mihc/Series-14-After-Registration-High-Quality-Region-Cropped-Patch
+  cohort: 'crc-mihc-p2-filter-dapi-nmi'
+
+train:
+  epochs: 15

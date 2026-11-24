@@ -1,0 +1,7 @@
+dropout: 0.1
+foreground_head: false
+checkpoint_path: null
+encoder:
+  encoder_name: gpfm
+  encoder_weights: ${paths.pretrain_ckpts}/GPFM.pth
+  frozen: True

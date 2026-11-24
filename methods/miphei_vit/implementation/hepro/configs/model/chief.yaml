@@ -1,0 +1,7 @@
+dropout: 0.1
+foreground_head: false
+checkpoint_path: null
+encoder:
+  encoder_name: chief
+  encoder_weights: ${paths.pretrain_ckpts}/CHIEF_CTransPath.pth
+  frozen: True

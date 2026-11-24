@@ -1,0 +1,7 @@
+dropout: 0.1
+foreground_head: false
+checkpoint_path: null
+encoder:
+  encoder_name: conchv1_5
+  encoder_weights: ${paths.pretrain_ckpts}/pytorch_model_vision.bin
+  frozen: True

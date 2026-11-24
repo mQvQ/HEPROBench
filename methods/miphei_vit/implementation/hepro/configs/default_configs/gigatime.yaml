@@ -1,0 +1,22 @@
+# @package _global_
+defaults:
+  - override /train: structural
+
+data:
+  augmentation_dir: null
+
+train:
+  max_steps: 100000
+  eval_every_n_steps: null
+  batch_size: 16
+  data_sampler:
+    use_sampler: False
+  gan_train: false
+  wandb_note: "gigatime"
+
+model:
+  model_name: gigatime
+  use_lora: False
+  encoder:
+    encoder_weights: null 
+    frozen: False
