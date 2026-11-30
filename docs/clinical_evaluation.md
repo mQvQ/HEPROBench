@@ -14,8 +14,8 @@ Install the full environment, then run:
 PYTHON_BIN=python bash run_clinical_demo.sh cpu
 ```
 
-This creates synthetic patients and exercises four complete cross-validation
-runs of the deep model, followed by the analyses of the following sections:
+This creates synthetic patients and runs four cross-validation experiments
+with the deep model, followed by the analyses of the following sections:
 
 - H&E-only AMIL survival;
 - virtual-protein-only AMIL survival;
@@ -65,11 +65,9 @@ python -m heprobench clinical \
 
 ## Applying the same evaluation to every benchmark method
 
-Clinical evaluation is intentionally method-agnostic. First run the normal
-HEPROBench inference command for ROSIE, HEX, HistoPlexer, CUT,
-Pix2Pix/CycleGAN, GigaTIME Original, GigaTIME-Reg, MIPHEI-ViT, or a DPT-FM
-encoder. Then point the clinical JSON to that method's HDF5 directory and give
-it a method-specific feature and result directory:
+The clinical evaluation is the same for all methods. First run the HEPROBench
+inference command for a method. Then point the clinical JSON to that method's
+HDF5 directory and give it a method-specific feature and result directory:
 
 ```bash
 python -m heprobench clinical \
@@ -243,8 +241,7 @@ downloaded with the user's credentials (`HF_TOKEN`). KRONOS maps CD8A, PD-L1,
 PD-1 and Pan-CK to its marker names CD8, PDL1, PD1 and CYTOKERATIN. VIRTUES
 identifies each channel by the ESM-2 (`esm2_t30_150M_UR50D`) embedding of its
 UniProt protein; Pan-CK uses the mean of KRT8 and KRT18 and the nuclear channel
-is excluded (`prepare_virtues_embeddings`). The ResNet18 encoders were used
-with the interpretable model.
+is excluded (`prepare_virtues_embeddings`).
 
 ## Comparison against H&E alone
 
@@ -257,8 +254,7 @@ deep runs on the same patients and folds, and `compare.baselines` maps each
 model to its H&E-only baseline. Harrell's C-index is computed on the pooled
 out-of-fold risks (and as the mean over folds). The change in C-index against
 the baseline is tested by a paired patient bootstrap (10,000 resamples by
-default, the same draws for all models; percentile 95% CI); a change is
-considered reproducible when the CI excludes zero.
+default, the same draws for all models; percentile 95% CI).
 
 ## Interpretable model and calibration
 

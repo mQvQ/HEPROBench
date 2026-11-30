@@ -2,8 +2,10 @@
 
 HEPROBench trains and evaluates virtual staining methods, which predict
 multiplexed protein images (CODEX, IMC, mIHC) from H&E images, under one
-protocol. The repository holds the ten benchmarked methods, the preprocessing,
-the image, cell-level, biological and clinical evaluation, and the demos below.
+protocol. The repository holds the code of the eight benchmarked methods, of
+the released GigaTIME model and of DPT-FM (ten method configurations in all),
+the preprocessing, the image, cell-level, biological and clinical evaluation,
+and the demos below.
 
 ## Setup
 
@@ -50,8 +52,8 @@ memory and takes about 12 minutes on an RTX 3090; CUT and ROSIE need a 24 GB
 GPU (all values in `docs/end_to_end_demo.md`).
 
 Without a GPU, run the checks that work on CPU: `python -m pytest -q`,
-`bash run_all_method_demos.sh --device cpu` (all ten methods on a synthetic
-fixture in `demo_data/`, one training step each; HEX needs MUSK and takes about
+`bash run_all_method_demos.sh --device cpu` (all ten method configurations on
+a synthetic fixture in `demo_data/`, one training step each; HEX needs MUSK and takes about
 10 minutes on a CPU),
 `bash run_evaluation_demo.sh` and `bash run_clinical_demo.sh cpu`. The
 CRC-CODEX demo accepts `--device cpu` but trains for a long time on a CPU.
@@ -60,7 +62,7 @@ CRC-CODEX demo accepts `--device cpu` but trains for a long time on a CPU.
 
 ```bash
 bash run_crc_codex_demo.sh --device cuda:0                       # Pix2Pix and Miphei-ViT
-bash run_crc_codex_demo.sh --device cuda:0 --method rosie        # any of the ten methods
+bash run_crc_codex_demo.sh --device cuda:0 --method rosie        # any of the ten method names
 ```
 
 Method names: `pix2pix`, `histoplexer`, `cyclegan`, `cut`, `miphei_vit`,
@@ -112,9 +114,10 @@ Success: exit status 0 and the last line `Clinical demo complete: outputs/clinic
 - In a copy without `.git`, the Miphei-ViT, GigaTIME-Reg and DPT-FM training
   logs contain `fatal: not a git repository` and the usage text of `git diff`.
   This is harmless (the training code records the Git state).
-- Disk: `outputs/crc_codex_demo/` grows to about 7 GB when all ten methods are
-  run (HEX checkpoint 2.6 GB, ROSIE 1.2 GB); the demo bundle takes 340 MB; the
-  CPU check of all ten methods writes about 5.6 GB to `outputs/demo/`.
+- Disk: `outputs/crc_codex_demo/` grows to about 7 GB when all ten method
+  configurations are run (HEX checkpoint 2.6 GB, ROSIE 1.2 GB); the demo
+  bundle takes 340 MB; the CPU check of all ten writes about 5.6 GB to
+  `outputs/demo/`.
 - `data/` and `outputs/` are ignored by Git. Never commit data, weights or
   predictions.
 

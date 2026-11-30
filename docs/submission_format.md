@@ -25,8 +25,7 @@ The CLI validates that tile coordinates and channel names match the dataset
 metadata:
 
 ```bash
-python -m heprobench validate-submission \
-  --config configs/demo.yaml \
-  --pred-dir outputs/miphei_vit
+python -m heprobench validate-submission --config configs/crc_codex_demo/rosie.json \
+  --pred-dir outputs/crc_codex_demo/rosie/predictions/ROSIE/test --split test
 ```
 

@@ -12,15 +12,18 @@ python -m heprobench preprocess --config configs/preprocessing/<dataset>.json \
 
 | Dataset | JSON | Scenario | FOV | Channels | Access |
 | --- | --- | --- | --- | ---: | --- |
-| CRC-CODEX | `crc_codex.json` | co-stained | TMA core | 58 | public, not bundled |
-| AML-CODEX | `aml_codex.json` | co-stained | listed 2048 × 2048 region | 54 | external, not redistributed |
-| MT-CODEX | `mt_codex.json` | co-stained | TMA core | 60 | external, not redistributed |
-| HEMIT | `hemit.json` | co-stained | supplied region | 3 | external, not redistributed |
-| NSCLC-IMC | `nsclc_imc.json` | adjacent | TMA core | 28 | external, not redistributed |
-| CRC-mIHC-P1 | `crc_mihc_p1.json` | co-stained | supplied 2048 × 2048 region | 7 | controlled |
-| CRC-mIHC-P2 | `crc_mihc_p2.json` | co-stained | supplied 2048 × 2048 region | 7 | controlled |
-| STAD-mIHC | `stad_mihc.json` | co-stained | TMA core | 11 | controlled |
-| SPATCH-CODEX | `spatch_codex.json` | adjacent | listed 2048 × 2048 region | 17 | external, not redistributed |
+| CRC-CODEX | `crc_codex.json` | co-stained | TMA core | 58 | public |
+| AML-CODEX | `aml_codex.json` | co-stained | listed 2048 × 2048 region | 54 | public |
+| MT-CODEX | `mt_codex.json` | co-stained | TMA core | 60 | public |
+| HEMIT | `hemit.json` | co-stained | supplied region | 3 | public |
+| NSCLC-IMC | `nsclc_imc.json` | adjacent | TMA core | 28 | on request to the original authors |
+| CRC-mIHC-P1 | `crc_mihc_p1.json` | co-stained | supplied 2048 × 2048 region | 7 | in-house, not public |
+| CRC-mIHC-P2 | `crc_mihc_p2.json` | co-stained | supplied 2048 × 2048 region | 7 | in-house, not public |
+| STAD-mIHC | `stad_mihc.json` | co-stained | TMA core | 11 | in-house, not public |
+| SPATCH-CODEX | `spatch_codex.json` | adjacent | listed 2048 × 2048 region | 17 | public |
+
+None of the datasets is included in the repository; their sources are given in
+the Data Availability section of the article.
 
 Common to all datasets: 256 × 256 tiles; `q` = 99.9th percentile (TDigest)
 of training tiles; log2 normalization to 0–255

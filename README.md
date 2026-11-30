@@ -12,12 +12,15 @@ Virtual staining methods predict multiplexed protein images (CODEX, IMC, mIHC)
 from an H&E image of the same tissue. HEPROBench trains and evaluates these
 methods under one protocol. This repository contains
 
-- the ten benchmarked methods, each with its training and inference code;
+- the code of the eight benchmarked methods, of the released GigaTIME model
+  and of DPT-FM (15 frozen pathology foundation models with a DPT decoder),
+  with the training and inference settings of the benchmark;
 - the preprocessing of paired H&E and multiplexed images: registration,
   intensity normalization, patch quality control and cell segmentation;
 - the evaluation: image metrics, cell-level metrics, cell types and spatial
   organization, and downstream clinical analyses;
-- a small public demo dataset on which all of the above runs.
+- a small demo dataset derived from a public CODEX dataset, and demos of the
+  methods, the preprocessing and the evaluation.
 
 ## Installation
 
@@ -92,11 +95,14 @@ bash run_clinical_demo.sh cpu
 
 A new method needs a small runner script and one entry in a registry file; the
 framework code stays unchanged. [`examples/new_method/`](examples/new_method)
-is a complete template, and [the guide](docs/add_method.md) explains each step.
-To have a method included in the benchmark and the leaderboard, see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+is a template, and [the guide](docs/add_method.md) explains each step. To
+submit predictions to the leaderboard, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Methods
+
+The eight benchmarked methods are Pix2Pix, HistoPlexer, CycleGAN, CUT,
+Miphei-ViT, GigaTIME-Reg, ROSIE and HEX. The released GigaTIME model and DPT-FM
+were evaluated in addition.
 
 | Method | Name in configurations | Approach |
 | --- | --- | --- |
@@ -125,7 +131,7 @@ methods/          one directory per method: implementation and runner
 configs/          experiments, preprocessing of each dataset, demos, clinical analyses
 heprobench/       command-line interface, preprocessing, evaluation, clinical analyses
 examples/         templates for a new dataset and a new method
-docs/             guides for every component
+docs/             guides
 ```
 
 | Topic | Guide |
@@ -138,8 +144,9 @@ docs/             guides for every component
 
 ## Citation and license
 
-Please cite the article listed in [CITATION.cff](CITATION.cff). The results of
-the article correspond to version 1.0.0 of this repository.
+Please cite the article listed in [CITATION.cff](CITATION.cff). The code and
+the leaderboard are versioned; the results of the article correspond to
+version 1.0.0 of this repository.
 
 HEPROBench's own code is released under the [MIT license](LICENSE). The method
 implementations keep the licenses of their original repositories, which are

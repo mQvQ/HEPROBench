@@ -14,7 +14,7 @@ is checked against its `SHA256SUMS`.
 
 ```bash
 bash run_crc_codex_demo.sh --device cuda:0                                   # Pix2Pix and Miphei-ViT
-bash run_crc_codex_demo.sh --device cuda:0 --method rosie --method cut       # any of the ten methods
+bash run_crc_codex_demo.sh --device cuda:0 --method rosie --method cut       # any of the ten method names
 ```
 
 For each selected method the script trains, predicts the validation and test
@@ -71,7 +71,7 @@ outputs/crc_codex_demo/
   preprocessing/                     patches, QC, cell table and gates of the raw region
 ```
 
-All ten methods together write about 7 GB, most of it checkpoints (HEX
+All ten method configurations together write about 7 GB, most of it checkpoints (HEX
 2.6 GB, ROSIE 1.2 GB).
 
 `<name>` is the prediction name of the method (`pix2pix`, `HistoPlexer`,
@@ -117,14 +117,14 @@ method for one training step on a CPU, as a check of the installation and of
 the method interfaces:
 
 ```bash
-bash run_all_method_demos.sh --device cpu                   # all ten methods; --method <name> for one
+bash run_all_method_demos.sh --device cpu                   # all ten method configurations; --method <name> for one
 bash run_evaluation_demo.sh                                 # evaluation of generated predictions
 ```
 
 HEX needs the MUSK package (`pip install "git+https://github.com/lilab-stanford/MUSK.git"`);
 without it the check reports `Verification failed: 9/10 methods`. HEX takes
-about 10 minutes on a CPU, the other methods seconds to a few minutes; all ten
-write about 5.6 GB to `outputs/demo/` (2.6 GB of it HEX).
+about 10 minutes on a CPU, the other methods seconds to a few minutes; together
+they write about 5.6 GB to `outputs/demo/` (2.6 GB of it HEX).
 
 Results are written to `outputs/demo/` (`verification_summary.json`; a run with
 `--method` replaces it with the summary of the selected methods) and

@@ -8,7 +8,7 @@ argument-hint: "[path to the model code]"
 
 The contract between a method and HEPROBench is described in
 `docs/add_method.md`; read it first, together with
-`examples/new_method/runner.py` (a complete runner) and
+`examples/new_method/runner.py` (a runner that runs end to end) and
 `docs/submission_format.md`. This skill adds the order of work, the questions
 to ask, and the checks. Keep the user's model, losses and training loop
 unchanged: the runner adapts configuration, data loading and output format only.

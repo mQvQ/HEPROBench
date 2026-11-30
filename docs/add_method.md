@@ -1,8 +1,8 @@
 # Adding a method
 
 A method is added without changing the framework code: it brings its own
-implementation and runner and is registered in a registry file. A complete,
-runnable template is [`examples/new_method/`](../examples/new_method)
+implementation and runner and is registered in a registry file. A runnable
+template is [`examples/new_method/`](../examples/new_method)
 (a per-channel linear regression from H&E RGB values); the test
 [`tests/test_extending.py`](../tests/test_extending.py) registers it together
 with a toy dataset and runs train → infer → validate → evaluate.
@@ -164,4 +164,4 @@ append the method's metrics to the long results table of `heprobench rank`.
 methods); without them, report parameters, FLOPs per 2,048-pixel field of view
 and inference time measured the same way.
 
-To submit the method to the benchmark, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+To submit predictions to the leaderboard, see [CONTRIBUTING.md](../CONTRIBUTING.md).

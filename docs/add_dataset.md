@@ -1,7 +1,7 @@
 # Adding a dataset
 
-A dataset enters the benchmark through two configuration files and the
-training-ready data format; no framework code changes. The template
+A dataset is added through two configuration files and the training-ready
+data format; the framework code stays unchanged. The template
 [`examples/new_dataset/make_toy_dataset.py`](../examples/new_dataset/make_toy_dataset.py)
 writes a small dataset in this format, and
 [`tests/test_extending.py`](../tests/test_extending.py) trains, evaluates and
@@ -61,7 +61,8 @@ python -m heprobench validate-data --config <experiment.json> --split test
 
 ## 3. Experiment configurations
 
-The CRC-CODEX demo configurations are complete examples for all ten methods:
+The CRC-CODEX demo configurations are examples for all ten method
+configurations:
 [`configs/crc_codex_demo/_data.json`](../configs/crc_codex_demo/_data.json)
 sets the data paths that the methods read and the cell evaluation, and
 `configs/crc_codex_demo/<method>.json` adds what each method needs besides

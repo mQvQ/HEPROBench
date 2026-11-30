@@ -1,8 +1,8 @@
 # Dataset Format
 
 Training-ready datasets share one layout. The committed synthetic fixture is
-`demo_data/`; the CRC-CODEX demo bundle (`data/crc_codex_demo/`) and every
-benchmark dataset follow the same contract. How a new cohort is brought into
+`demo_data/`; the CRC-CODEX demo bundle (`data/crc_codex_demo/`) and the
+output of the preprocessing follow the same layout. How a new cohort is brought into
 this format is described in [Adding a dataset](add_dataset.md).
 
 ```text
@@ -23,8 +23,8 @@ demo_data/
 The bundle contains eight 256×256 RGB H&E tiles, eight matching 256×256×4
 `uint8` targets (`DAPI`, `CD3`, `CD20`, and `PanCK`), and eight 256×256
 `int32` cell-ID masks. The split CSVs contain
-four training, two validation, and two test rows. `metadata.csv` retains all
-eight rows for the original lightweight demo.
+four training, two validation, and two test rows. `metadata.csv` lists all
+eight rows for the YAML demo (`run_demo.sh`).
 
 Each CSV contains one row per tile:
 
@@ -36,8 +36,8 @@ Required columns:
 
 - `slide_name`: slide identifier used to group patches into per-slide outputs.
 - `row`, `col`: tile coordinates in the slide grid.
-- `split`: dataset split (`train`, `valid`, or `test`; the retained legacy
-  metadata uses `demo`).
+- `split`: dataset split (`train`, `valid`, or `test`; `metadata.csv` uses
+  `demo`).
 - `image_path`: relative path to RGB H&E patch.
 - `target_path`: relative path to multiplex target array.
 - `mask_path`: relative path to the integer cell-segmentation mask.

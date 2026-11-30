@@ -5,7 +5,7 @@ predicted cell intensities support the analyses usually run on measured
 multiplexed images: cell typing against reference annotations, cellular
 neighborhoods, neighborhood enrichment, marker-defined spatial statistics, and
 agreement across spatial scales. The code is in
-[`heprobench/biology/`](../heprobench/biology); a complete synthetic example is
+[`heprobench/biology/`](../heprobench/biology); a synthetic example is
 [`heprobench/biology/synthetic.py`](../heprobench/biology/synthetic.py) and the
 CRC-CODEX demo configuration is
 [`configs/crc_codex_demo/biology.json`](../configs/crc_codex_demo/biology.json).
@@ -145,11 +145,3 @@ permuted within the region before tiling.
   scale_per_region.csv, scale_summary.csv
   classifier.json             the frozen cell-type classifier
 ```
-
-## Analyses that need other data
-
-The following analyses of the article use the functions above or the clinical
-modules but need inputs that are not part of the public benchmark datasets:
-marker co-expression within reference lineages and prevalence strata (reference
-positivity labels of the dataset), and the HEMIT transfer (models trained on
-CRC-CODEX applied to HEMIT; cell types defined by Pan-CK and CD3 positivity).
