@@ -1,13 +1,13 @@
 # Contributing to HEPROBench
 
-HEPROBench accepts new virtual-staining methods, new datasets and corrections
-to the benchmark code. Results on the leaderboard are versioned: each accepted
-method or dataset produces a new release, and the leaderboards of earlier
-releases stay available.
+Contributions of new virtual-staining methods, datasets and corrections to the
+benchmark code are submitted through pull requests. The code and the
+leaderboard are versioned; the results of the article correspond to version
+1.0.0.
 
 ## Submitting a method
 
-A submission consists of the method's code and its predictions.
+A submission consists of the method's predictions and its code.
 
 1. **Code.** Add the method as described in [docs/add_method.md](docs/add_method.md):
    the implementation under `methods/<name>/implementation/`, a runner, a
@@ -29,18 +29,9 @@ A submission consists of the method's code and its predictions.
 
 ## What the maintainers do
 
-- **Reproduce.** The maintainers train and run the submitted code with the
-  submitted configurations on the public datasets and compare the outputs with
-  the submitted predictions.
-- **Validate.** Predictions are checked with `validate-submission` and scored
-  with `python -m heprobench evaluate` and the biological evaluation; scores
-  computed by contributors are not used.
-- **In-house cohorts.** The data of the in-house cohorts (STAD-mIHC,
-  CRC-mIHC-P1 and CRC-mIHC-P2) are not public. The maintainers run the
-  submitted code on these cohorts themselves, with the fixed splits of the
-  benchmark, so methods cannot be tuned to their test sets.
-- **Ranking.** The overview score combines all cohorts, metrics and transfer
-  settings (`python -m heprobench rank`).
+The maintainers check the submitted predictions with `validate-submission`,
+score them with the benchmark code (`python -m heprobench evaluate`) and add
+the scores to the leaderboard. Scores computed by contributors are not used.
 
 ## Submitting a dataset
 
