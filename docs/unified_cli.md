@@ -1,191 +1,35 @@
-# Unified CLI and JSON Experiments
+# Command-line reference
 
-Training and inference run through:
+All commands are run as `python -m heprobench <command>`; `--help` lists the
+options of each.
 
-```bash
-python -m heprobench train --config EXPERIMENT.json
-python -m heprobench infer --config EXPERIMENT.json
-```
-
-The demo configurations of all methods (`configs/demo/`) are run through
-training, validation and test inference, HDF5 validation and evaluation by:
-
-```bash
-bash run_all_method_demos.sh --device cuda:0
-```
-
-The script and its verification report are described in
-[Demos](end_to_end_demo.md).
-
-`method.name` in the JSON selects the runner. `--method METHOD` remains an
-optional override and must agree with the JSON value. It is required by the
-YAML demo (`run_demo.sh`).
-
-Use `--dry-run` to write the resolved configuration and print both the runner
-command and the final native command without importing a model stack or
-starting training. Each run records `resolved_config.<task>.json`, the
-materialized native config when applicable, and `native_command.json`.
-
-## Shared JSON fields
-
-- `method.name`: registry key.
-- `data`: common dataset paths plus method-specific dataset settings.
-- `model`: architecture, encoder, and checkpoint selection.
-- `train` and `inference`: common task parameters.
-- `runtime`: Python executable and device.
-- `output.run_dir`: audit files and method artifacts.
-- `model.checkpoint_path` / `model.checkpoint_dir`: the stable checkpoint read
-  by a later inference command. The Miphei-ViT training code (also used by
-  GigaTIME-Reg and DPT-FM) keeps its timestamped log directory and also writes
-  `config.yaml` and `model.weights.ckpt` here.
-- `native.train` / `native.infer`: parameters passed only to the method's own
-  program.
-
-Shared fields are the public control surface. For example,
-`train.batch_size`, `train.learning_rate`, and `runtime.device` are translated
-to the corresponding native arguments and take precedence over defaults under
-`native.train`. For example, this command trains ROSIE with batch size 3:
-
-```bash
-python -m heprobench train \
-  --config configs/demo/rosie.json \
-  --batch-size 3
-```
-
-Relative paths are resolved from the user-authored JSON, not from the runner's
-working directory. `extends` accepts a JSON path or a list of paths and performs
-a recursive object merge. The foundation-model configurations use it to share
-one DPT setting.
-
-## Overrides
-
-```bash
-python -m heprobench train \
-  --config configs/experiments/hex.json \
-  --device cuda:1 \
-  --batch-size 8 \
-  --set train.max_iters=1000 \
-  --set native.train.launcher.nproc_per_node=1 \
-  --dry-run
-```
-
-`--set` values are parsed as JSON when possible. Overrides are included in the
-resolved-config SHA-256 recorded under `_heprobench`.
-
-## Native routing
-
-The method registry selects a small `runner.py`. The runner translates common
-fields, writes a native JSON/YAML when required, and starts the method's own
-program (plain Python, Hydra or `torchrun`). [Methods](methods.md) lists the
-entry points of each method.
-
-Inference outputs are written under:
-
-```text
-<output.run_dir>/predictions/<method_name>/<split>/*.h5
-```
-
-The inference scripts of all methods write `heprobench_h5_v1`. The same experiment JSON
-can be passed to validation/evaluation:
-
-```bash
-python -m heprobench validate-submission \
-  --config configs/experiments/rosie.json \
-  --pred-dir outputs/rosie/predictions/ROSIE/test
-
-python -m heprobench evaluate \
-  --config configs/experiments/rosie.json \
-  --pred-dir outputs/rosie/predictions/ROSIE
-```
-
-Cell classification requires validation predictions for fitting XGBoost and
-test predictions for scoring. If both are below one parent directory, only the
-parent is needed:
-
-```text
-predictions/
-  valid/<slide>.h5
-  test/<slide>.h5
-```
-
-```bash
-python -m heprobench evaluate \
-  --config configs/demo/rosie.json \
-  --pred-dir outputs/evaluation_demo
-```
-
-Use `--valid-pred-dir` when validation predictions live elsewhere. The demo
-configurations enable the cell evaluation and the image metrics including
-LPIPS and DISTS; use
-`--no-cells` or `--no-perceptual` for targeted checks.
-
-Computational efficiency uses the same method JSON and its native architecture:
-
-```bash
-python -m heprobench profile \
-  --config configs/demo/rosie.json \
-  --output-dir outputs/demo/rosie/profile \
-  --device cuda:0
-
-python -m heprobench evaluate \
-  --config configs/demo/rosie.json \
-  --pred-dir outputs/demo/rosie/predictions \
-  --efficiency-json outputs/demo/rosie/profile/efficiency.json
-```
-
-The profile records parameters, forward FLOPs, and inference latency together
-with hardware and input-shape metadata. `--dry-run` prints both native profiler
-commands without importing the method stack.
-
-## Clinical evaluation
-
-The downstream clinical workflow uses the same configuration pattern and a
-dedicated subcommand:
-
-```bash
-python -m heprobench clinical \
-  --config configs/demo/clinical/survival_fusion.json \
-  --stage make-splits \
-  --stage train \
-  --stage infer \
-  --stage evaluate \
-  --device cpu
-```
-
-`clinical.task` selects survival or classification, `model.name` selects AMIL
-or MCAT, and `model.input_modality` selects H&E, virtual protein, or both. The
-same `--set KEY=VALUE`, `--device`, `--output-dir`, and `--dry-run` controls are
-available. `--stage all` expands to `pipeline.stages` in the JSON.
-
-The clinical demo runs:
-
-```bash
-PYTHON_BIN=python bash run_clinical_demo.sh cpu
-```
-
-See [the clinical evaluation reference](clinical_evaluation.md) for the HDF5,
-feature-bag, outcome-manifest, split and metric formats.
-
-## Analyses
-
-| Command | Purpose | Reference |
+| Command | Purpose | Guide |
 | --- | --- | --- |
-| `python -m heprobench preprocess --config <dataset.json> [--stage ...]` | registration, tiling, normalization, patch QC, segmentation, cell tables, positivity labels | [Preprocessing](preprocessing.md) |
-| `python -m heprobench biology --config <biology.json> [--stage ...]` | cell types, neighborhoods, enrichment, spatial statistics, scale | [Biological evaluation](biological_evaluation.md) |
-| `python -m heprobench rank --table <long.csv> --output <ranking.csv>` | overview score and ranks | [Evaluation](evaluation.md#overview-score) |
-| `python -m heprobench clinical-analysis --config <analysis.json> [--stage ...]` | C-index comparison, interpretable Cox model, calibration | [Clinical evaluation](clinical_evaluation.md) |
-| `python -m heprobench molecular --config <molecular.json>` | TCGA molecular consistency | [Clinical evaluation](clinical_evaluation.md#molecular-consistency-tcga) |
+| `train`, `infer` | train a method, write predictions | [Methods](methods.md) |
+| `validate-data` | check a dataset in the training-ready format | [Adding a dataset](add_dataset.md) |
+| `validate-submission` | check HDF5 predictions | [Prediction format](submission_format.md) |
+| `evaluate` | image and cell-level metrics | [Evaluation](evaluation.md) |
+| `rank` | overview score and ranks | [Evaluation](evaluation.md#overview-score) |
+| `profile` | parameters, FLOPs, inference time | [Evaluation](evaluation.md#computational-efficiency) |
+| `biology` | cell types, neighborhoods, enrichment, spatial statistics, scale | [Biological evaluation](biological_evaluation.md) |
+| `preprocess` | registration, tiling, normalization, quality control, segmentation, cell labels | [Preprocessing](preprocessing.md) |
+| `wsi-patches`, `cell-features`, `calibrate-gates` | inputs of the clinical analyses | [Clinical evaluation](clinical_evaluation.md) |
+| `clinical`, `clinical-analysis`, `molecular` | clinical analyses | [Clinical evaluation](clinical_evaluation.md) |
+| `list-methods`, `list-encoders` | registered methods and foundation-model encoders | [Methods](methods.md) |
 
-All configuration-driven commands accept `--set KEY=VALUE` (dotted keys, JSON
-values) and `--dry-run` where listed by `--help`.
+## Experiment configurations
 
-## Foundation-model authentication
+```bash
+python -m heprobench train --config configs/experiments/rosie.json --device cuda:0
+python -m heprobench infer --config configs/experiments/rosie.json --split test --device cuda:0
+```
 
-Gated Hugging Face models read `HF_TOKEN` from the environment. Local-only
-weights are referenced by path in their encoder JSON. `methods/pfm/specs.json`
-records the source, revision and checksum of each encoder where they are
-known.
+`method.name` in the JSON selects the method. Common options: `--device`,
+`--batch-size`, `--split`, `--output-dir`, `--set KEY=VALUE` (dotted JSON key,
+repeatable) and `--dry-run` (write the resolved configuration and print the
+method's command without running it). `extends` in a JSON file merges one or
+more base files; relative paths refer to the JSON file that contains them.
 
-The `miphei_vit` and `dpt_fm_h0-mini` configurations in `configs/demo/` use an
-H0-mini encoder without pretrained weights, so they run without a gated
-download; the encoder configurations of the benchmark use pretrained weights.
+Each run writes `resolved_config.<task>.json` and `native_command.json` to
+`output.run_dir`, and the predictions to
+`<output.run_dir>/predictions/<name>/<split>/<slide>.h5`.

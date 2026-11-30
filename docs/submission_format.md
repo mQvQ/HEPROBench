@@ -1,6 +1,7 @@
-# Submission Format
+# Prediction format
 
-HEPROBench predictions are written as one HDF5 file per slide.
+Predictions are written as one HDF5 file per slide, in one folder per split
+(`valid/`, `test/`).
 
 Required root attribute:
 
@@ -21,8 +22,10 @@ target_paths  string [N]
 has_gt        bool [N]
 ```
 
-The CLI validates that tile coordinates and channel names match the dataset
-metadata:
+`pred` holds the predictions on the 0–255 scale of the normalized targets,
+channels in the order of the dataset's `channel_names.json`.
+`heprobench.io_h5.write_slide_h5` writes this file. The CLI checks that patch
+coordinates and channel names match the dataset:
 
 ```bash
 python -m heprobench validate-submission --config configs/crc_codex_demo/rosie.json \
